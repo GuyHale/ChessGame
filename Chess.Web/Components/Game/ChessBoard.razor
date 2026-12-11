@@ -1,0 +1,76 @@
+@using Chess.Web.Model
+@*
+    The board is two layers: a static 8x8 grid of squares (colours, highlights, coordinates)
+    and a layer of absolutely positioned pieces. Pieces are keyed by identity, so when the
+    frame changes Blazor keeps the same element and the CSS transition slides it.
+*@
+<div class="board" style="--move-ms:@(AnimationMs)ms">
+    <div class="squares">
+        @for (var row = 0; row < 8; row++)
+        {
+            for (var col = 0; col < 8; col++)
+            {
+                var square = ToSquare(row, col);
+                <div class="square @(square.IsDark ? "dark" : "light") @HighlightClass(square)">
+                    @if (col == 0)
+                    {
+                        <span class="coord rank">@(square.Rank + 1)</span>
+                    }
+                    @if (row == 7)
+                    {
+                        <span class="coord file">@((char)('a' + square.File))</span>
+                    }
+                </div>
+            }
+        }
+    </div>
+
+    @if (Frame is not null)
+    {
+        @* Captured pieces fade out underneath the piece that took them. *@
+        <div class="pieces">
+            @foreach (var piece in Frame.Removed)
+            {
+                <div @key="(Frame.Ply, piece.Id)" class="placed captured" style="@Placement(piece.Square)">
+                    <PieceView Piece="piece.Piece" />
+                </div>
+            }
+        </div>
+        <div class="pieces">
+            @foreach (var piece in Frame.Pieces)
+            {
+                <div @key="piece.Id" class="placed" style="@Placement(piece.Square)">
+                    <PieceView Piece="piece.Piece" />
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public GameFrame? Frame { get; set; }
+
+    /// <summary>Show the board from Black's side.</summary>
+    [Parameter] public bool Flipped { get; set; }
+
+    [Parameter] public int AnimationMs { get; set; } = 250;
+
+    private Square ToSquare(int row, int col)
+        => Flipped ? new Square(7 - col, row) : new Square(col, 7 - row);
+
+    private string Placement(Square square)
+    {
+        var col = Flipped ? 7 - square.File : square.File;
+        var row = Flipped ? square.Rank : 7 - square.Rank;
+        return $"transform: translate({col * 100}%, {row * 100}%)";
+    }
+
+    private string HighlightClass(Square square)
+    {
+        if (Frame is null) return "";
+        var classes = "";
+        if (Frame.Move is { } move && (move.From == square || move.To == square)) classes += " last-move";
+        if (Frame.CheckedKing == square) classes += " in-check";
+        return classes;
+    }
+}

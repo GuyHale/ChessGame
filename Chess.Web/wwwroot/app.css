@@ -1,0 +1,40 @@
+:root {
+    --bg: #f7f4ee;
+    --card: #fffdf9;
+    --ink: #2a2622;
+    --muted: #7a7068;
+    --line: #e4ddd2;
+    --stripe: #f6f1e9;
+    --accent: #7a4e2d;
+    --accent-soft: rgba(122, 78, 45, 0.12);
+    color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+main {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 1.5rem 1.25rem 3rem;
+}
+
+.page-header { margin-bottom: 0.5rem; }
+.page-header h1 { margin: 0; font-size: 1.5rem; letter-spacing: -0.01em; }
+.page-header p { margin: 0.25rem 0 0; color: var(--muted); font-size: 0.9rem; }
+
+h1:focus { outline: none; }
+
+.blazor-error-boundary {
+    background: #b32121;
+    padding: 1rem;
+    color: white;
+}
+
+.blazor-error-boundary::after { content: "An error has occurred."; }

@@ -1,23 +1,25 @@
 using Chess.Library.Entities;
 using Chess.Library.Entities.Boards;
 using Chess.Library.Entities.Pieces;
+using Chess.Library.Movement.MoveStores;
 
 namespace Chess.Library.Evaluators;
 
 public class InsufficientMaterialEvaluator
 {
-    private readonly Board _board;
+    // Each move produces a new Board, so read the current one from the store rather than keeping the first.
+    private readonly AvailableMoveStore _availableMoveStore;
 
-    public InsufficientMaterialEvaluator(Board board)
+    public InsufficientMaterialEvaluator(AvailableMoveStore availableMoveStore)
     {
-        _board = board;
+        _availableMoveStore = availableMoveStore;
     }
 
     public bool IsDraw()
     {
         List<Piece> pieces = [];
 
-        foreach (var square in _board)
+        foreach (var square in _availableMoveStore.Board)
         {
             if (square.IsOccupied())
             {

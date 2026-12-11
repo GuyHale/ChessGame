@@ -7,7 +7,7 @@
     </PropertyGroup>
 
     <ItemGroup>
-      <Folder Include="Helpers\" />
+      <Folder Include="Games\" />
     </ItemGroup>
 
 </Project>

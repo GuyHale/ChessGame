@@ -1,4 +1,4 @@
-namespace Chess.Library.Games;
+namespace Chess.GamesApi.Entities;
 
 public enum GameStateType
 {

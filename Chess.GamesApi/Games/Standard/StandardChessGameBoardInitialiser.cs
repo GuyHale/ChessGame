@@ -2,7 +2,7 @@ using Chess.Library.Entities;
 using Chess.Library.Entities.Boards;
 using Chess.Library.Entities.Pieces;
 
-namespace Chess.Library.Games.Standard;
+namespace Chess.GamesApi.Games.Standard;
 
 public static class StandardChessGameBoardInitialiser
 {

@@ -1,0 +1,21 @@
+.piece {
+    display: block;
+    line-height: 1;
+    font-family: "Segoe UI Symbol", "Apple Symbols", "Noto Sans Symbols 2", "DejaVu Sans", serif;
+    font-size: inherit;
+    user-select: none;
+    font-variant-emoji: text;
+}
+
+.piece.white {
+    color: #fbf8f1;
+    -webkit-text-stroke: 0.025em #2a2622;
+    paint-order: stroke fill;
+    text-shadow: 0 0.03em 0.05em rgba(0, 0, 0, 0.35);
+}
+
+.piece.black {
+    color: #24211e;
+    -webkit-text-stroke: 0.012em #000;
+    text-shadow: 0 0.03em 0.05em rgba(0, 0, 0, 0.3);
+}

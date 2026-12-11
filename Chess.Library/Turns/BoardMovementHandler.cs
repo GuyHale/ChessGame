@@ -11,15 +11,15 @@ public static class BoardMovementHandler
         var boardSquares = new BoardSquare[Board.Height][];
         Piece? capturedPiece = null;
 
-        for (var i = 0; i <= Board.Height; i++)
+        for (var i = 0; i < Board.Height; i++)
         {
             boardSquares[i] = new BoardSquare[Board.Width];
-            for (var j = 0; j <= Board.Width; j++)
+            for (var j = 0; j < Board.Width; j++)
             {
                 var location = new BoardLocation(i, j);
-                var square = boardSquares[i][j];
+                var square = board.Squares[i][j];
                 
-                var piece = move.PieceBoardLocation.Piece;
+                var piece = square.Piece;
                 
                 if (SquareShouldChange(location, move, out var turnInvolvementType))
                 {

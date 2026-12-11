@@ -23,10 +23,7 @@ public class CheckmateEvaluator
             return false;
         }
         
-        var kingMoves = _availableMovesStore.AvailablePieceMoves(colour, PieceType.King)
-            .SelectMany(x => x.Value)
-            .ToList();
-        
-        return kingMoves.Count == 0;
+        // Available moves are legal moves, so in check with none left means no piece can get the king out of check.
+        return _availableMovesStore.AvailableMoves(colour).Count == 0;
     }
 }

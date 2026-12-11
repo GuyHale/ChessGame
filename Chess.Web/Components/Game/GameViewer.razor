@@ -1,0 +1,322 @@
+@using Chess.Web.Model
+@using Chess.Web.Streaming
+@implements IAsyncDisposable
+@inject GamesApiClient GamesApi
+@inject IJSRuntime JS
+@inject ILogger<GameViewer> Logger
+
+<div class="viewer" tabindex="0" @onkeydown="OnKeyDown">
+    <section class="stage">
+        <PlayerBar Name="@(Flipped ? _timeline.WhiteName : _timeline.BlackName)"
+                   Colour="@(Flipped ? PieceColour.White : PieceColour.Black)"
+                   Captured="@(Flipped ? _captured.BlackLost : _captured.WhiteLost)"
+                   Advantage="@(Flipped ? _balance : -_balance)"
+                   ToMove="@IsToMove(Flipped ? PieceColour.White : PieceColour.Black)" />
+
+        <ChessBoard Frame="_timeline.Current" Flipped="Flipped" AnimationMs="AnimationMs" />
+
+        <PlayerBar Name="@(Flipped ? _timeline.BlackName : _timeline.WhiteName)"
+                   Colour="@(Flipped ? PieceColour.Black : PieceColour.White)"
+                   Captured="@(Flipped ? _captured.WhiteLost : _captured.BlackLost)"
+                   Advantage="@(Flipped ? -_balance : _balance)"
+                   ToMove="@IsToMove(Flipped ? PieceColour.Black : PieceColour.White)" />
+    </section>
+
+    <aside class="panel">
+        <div class="card source">
+            <div class="row">
+                <span class="endpoint" title="@GamesApi.Endpoint">GamesApi</span>
+                @if (_streaming)
+                {
+                    <button class="btn" @onclick="StopAsync">Stop</button>
+                }
+                else
+                {
+                    <button class="btn primary" @onclick="StartAsync">New game</button>
+                }
+            </div>
+            <div class="status @_statusKind">
+                <span class="dot"></span>@_status
+            </div>
+        </div>
+
+        <div class="card playback">
+            <div class="transport">
+                <button class="icon" title="Start (Home)" @onclick="() => Seek(0)" disabled="@(_timeline.Cursor == 0)">⏮</button>
+                <button class="icon" title="Back (←)" @onclick="StepBack" disabled="@(_timeline.Cursor == 0)">‹</button>
+                <button class="icon play" title="Play/pause (Space)" @onclick="TogglePlay">@(_playing ? "❚❚" : "▶")</button>
+                <button class="icon" title="Forward (→)" @onclick="StepForward" disabled="@_timeline.AtEnd">›</button>
+                <button class="icon live @(IsLive ? "on" : "")" title="Jump to latest (End)" @onclick="GoLive">Live</button>
+            </div>
+
+            <input class="scrubber" type="range" min="0" max="@Math.Max(0, _timeline.LastIndex)"
+                   value="@_timeline.Cursor" @oninput="OnScrub" aria-label="Timeline" />
+
+            <div class="meta">
+                <span>Move @MoveNumberLabel</span>
+                <span>@(_timeline.LastIndex < 0 ? 0 : _timeline.LastIndex) plies received</span>
+            </div>
+
+            <div class="options">
+                <label>
+                    Speed
+                    <select @bind="SpeedMs">
+                        <option value="100">Very fast</option>
+                        <option value="250">Fast</option>
+                        <option value="600">Normal</option>
+                        <option value="1200">Slow</option>
+                    </select>
+                </label>
+                <label class="check">
+                    <input type="checkbox" @bind="Flipped" /> Flip board
+                </label>
+            </div>
+        </div>
+
+        <div class="card moves">
+            <h2>Moves</h2>
+            <ol class="move-list">
+                @for (var i = 1; i < _timeline.Frames.Count; i += 2)
+                {
+                    var white = _timeline.Frames[i];
+                    var black = i + 1 < _timeline.Frames.Count ? _timeline.Frames[i + 1] : null;
+                    <li>
+                        <span class="num">@((i + 1) / 2).</span>
+                        <button class="move @(white.Ply == _timeline.Cursor ? "current" : "")"
+                                @onclick="() => Seek(white.Ply)">@white.Notation</button>
+                        @if (black is not null)
+                        {
+                            <button class="move @(black.Ply == _timeline.Cursor ? "current" : "")"
+                                    @onclick="() => Seek(black.Ply)">@black.Notation</button>
+                        }
+                    </li>
+                }
+            </ol>
+            @if (_timeline.Result is { } result)
+            {
+                <div class="result">
+                    <strong>@result.Result</strong>
+                    @if (!string.IsNullOrEmpty(result.Reason))
+                    {
+                        <span>@result.Reason</span>
+                    }
+                </div>
+            }
+        </div>
+    </aside>
+</div>
+
+@code {
+    [Parameter] public bool AutoStart { get; set; } = true;
+
+    private readonly GameTimeline _timeline = new();
+    private readonly CancellationTokenSource _lifetime = new();
+    private CancellationTokenSource? _streamCts;
+    private Task? _streamTask;
+
+    private bool _streaming;
+    private bool _playing = true;
+    private string _status = "Idle";
+    private string _statusKind = "idle";
+    private int _lastScrolledCursor = -1;
+
+    private (List<PieceInfo> WhiteLost, List<PieceInfo> BlackLost) _captured = ([], []);
+    private int _balance;
+
+    private int SpeedMs { get; set; } = 600;
+    private bool Flipped { get; set; }
+
+    private int AnimationMs => Math.Clamp((int)(SpeedMs * 0.7), 80, 380);
+    private bool IsLive => _playing && _timeline.AtEnd;
+
+    private string MoveNumberLabel => _timeline.Current is { Ply: > 0 } f
+        ? $"{(f.Ply + 1) / 2}{(f.Ply % 2 == 1 ? "" : "…")} · ply {f.Ply}"
+        : "start";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _ = PlaybackLoopAsync(_lifetime.Token);
+            if (AutoStart) await StartAsync();
+        }
+
+        if (_timeline.Cursor != _lastScrolledCursor)
+        {
+            _lastScrolledCursor = _timeline.Cursor;
+            try { await JS.InvokeVoidAsync("chessUi.scrollCurrentMoveIntoView"); }
+            catch (JSDisconnectedException) { }
+        }
+    }
+
+    private bool IsToMove(PieceColour colour)
+    {
+        if (_timeline.Result is not null && _timeline.AtEnd) return false;
+        var lastMover = _timeline.Current?.Move?.Colour;
+        return lastMover is null ? colour == PieceColour.White : lastMover.Value.Opposite() == colour;
+    }
+
+    private async Task StartAsync()
+    {
+        await StopAsync();
+
+        _timeline.Reset();
+        Recalculate();
+        _playing = true;
+
+        _streamCts = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
+        _streaming = true;
+        SetStatus($"Connecting to {GamesApi.Endpoint}…", "pending");
+        StateHasChanged();
+
+        var token = _streamCts.Token;
+        _streamTask = Task.Run(() => ConsumeAsync(token), token);
+    }
+
+    private async Task StopAsync()
+    {
+        if (_streamCts is null) return;
+        await _streamCts.CancelAsync();
+        try { if (_streamTask is not null) await _streamTask; }
+        catch (OperationCanceledException) { }
+        _streamCts.Dispose();
+        _streamCts = null;
+        _streamTask = null;
+        if (_streaming)
+        {
+            _streaming = false;
+            SetStatus("Stopped", "idle");
+        }
+    }
+
+    private async Task ConsumeAsync(CancellationToken ct)
+    {
+        try
+        {
+            await foreach (var gameEvent in GamesApi.StreamAsync(ct).WithCancellation(ct))
+            {
+                await InvokeAsync(() =>
+                {
+                    _timeline.Apply(gameEvent);
+                    if (gameEvent is GameStarted) Recalculate();
+                    if (gameEvent is TurnPlayed && _statusKind != "live") SetStatus("Streaming", "live");
+                    StateHasChanged();
+                });
+            }
+
+            await InvokeAsync(() =>
+            {
+                _streaming = false;
+                SetStatus("Stream finished", "done");
+                StateHasChanged();
+            });
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Game stream from {Endpoint} failed", GamesApi.Endpoint);
+            await InvokeAsync(() =>
+            {
+                _streaming = false;
+                SetStatus($"Stream error: {ex.Message}", "error");
+                StateHasChanged();
+            });
+        }
+    }
+
+    /// <summary>
+    /// Moves arrive as fast as the server sends them; playback walks through them at the chosen speed.
+    /// </summary>
+    private async Task PlaybackLoopAsync(CancellationToken ct)
+    {
+        try
+        {
+            while (!ct.IsCancellationRequested)
+            {
+                await Task.Delay(SpeedMs, ct);
+                await InvokeAsync(() =>
+                {
+                    if (_playing && _timeline.StepForward())
+                    {
+                        Recalculate();
+                        StateHasChanged();
+                    }
+                });
+            }
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    private void Recalculate()
+    {
+        _captured = _timeline.CapturedSoFar();
+        _balance = _timeline.MaterialBalance();
+    }
+
+    private void SetStatus(string text, string kind)
+    {
+        _status = text;
+        _statusKind = kind;
+    }
+
+    private void TogglePlay()
+    {
+        if (!_playing && _timeline.AtEnd && _timeline.Result is not null) Seek(0);
+        _playing = !_playing;
+    }
+
+    private void StepForward()
+    {
+        _playing = false;
+        if (_timeline.StepForward()) Recalculate();
+    }
+
+    private void StepBack()
+    {
+        _playing = false;
+        if (_timeline.StepBack()) Recalculate();
+    }
+
+    private void Seek(int ply)
+    {
+        _playing = false;
+        _timeline.Seek(ply);
+        Recalculate();
+    }
+
+    private void GoLive()
+    {
+        _timeline.Seek(_timeline.LastIndex);
+        _playing = true;
+        Recalculate();
+    }
+
+    private void OnScrub(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var index)) Seek(index);
+    }
+
+    private void OnKeyDown(KeyboardEventArgs e)
+    {
+        switch (e.Key)
+        {
+            case "ArrowLeft": StepBack(); break;
+            case "ArrowRight": StepForward(); break;
+            case " ": TogglePlay(); break;
+            case "Home": Seek(0); break;
+            case "End": GoLive(); break;
+            case "f": Flipped = !Flipped; break;
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await _lifetime.CancelAsync();
+        try { if (_streamTask is not null) await _streamTask; }
+        catch (OperationCanceledException) { }
+        _streamCts?.Dispose();
+        _lifetime.Dispose();
+    }
+}

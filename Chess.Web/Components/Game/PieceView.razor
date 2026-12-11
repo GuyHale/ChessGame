@@ -1,0 +1,22 @@
+@using Chess.Web.Model
+@*
+    Renders one piece. Uses the solid Unicode chess glyphs for both colours and styles them,
+    with U+FE0E to stop platforms drawing the pawn as an emoji.
+    To switch to SVG artwork later, replace the markup here; nothing else depends on it.
+*@
+<span class="piece @(Piece.Colour == PieceColour.White ? "white" : "black")"
+      role="img" aria-label="@($"{Piece.Colour} {Piece.Kind}")">@Glyph</span>
+
+@code {
+    [Parameter, EditorRequired] public PieceInfo Piece { get; set; }
+
+    private string Glyph => Piece.Kind switch
+    {
+        PieceKind.King => "♚",
+        PieceKind.Queen => "♛",
+        PieceKind.Rook => "♜",
+        PieceKind.Bishop => "♝",
+        PieceKind.Knight => "♞",
+        _ => "♟"
+    } + "︎";
+}
