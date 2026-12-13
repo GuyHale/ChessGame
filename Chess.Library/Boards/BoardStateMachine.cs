@@ -5,8 +5,8 @@ namespace Chess.Library.Boards;
 
 public class BoardStateMachine
 {
-    private Board _board { get; }
-    private Stack<(Movement.Move Move, Piece? Captured)> _moves { get; } = [];
+    private readonly Board _board;
+    private readonly Stack<(Movement.Move Move, Piece? Captured)> _moves = [];
 
     public BoardStateMachine(Board board)
     {

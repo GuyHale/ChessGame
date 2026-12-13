@@ -8,8 +8,8 @@ public static class BoardSquareExtensions
             boardSquare.ColourType,
             boardSquare.RowIdx,
             boardSquare.ColIdx);
-        
-        square.Piece = boardSquare.Piece;
+
+        square.Piece = boardSquare.Piece is null ? null : boardSquare.Piece with { };
         return square;
     }
 }

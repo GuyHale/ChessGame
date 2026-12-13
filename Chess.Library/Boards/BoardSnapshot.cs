@@ -18,9 +18,7 @@ public record BoardSnapshot
             for (var j = 0; j < board.Squares[i].Length; j++)
             {
                 var square = board.Squares[i][j];
-                
-                Value.Squares[i][j] = new (square.ColourType, square.RowIdx, square.ColIdx);
-                Value.Squares[i][j].Piece = square.Piece is null ? null : square.Piece with { };
+                Value.Squares[i][j] = square.DeepClone();
             }
         }
     }
