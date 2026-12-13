@@ -36,7 +36,7 @@ public sealed class GamesApiOptions
 }
 
 /// <summary>
-/// Reads the GamesApi stream (GameController.StreamAsync): a JSON array of Turn objects written
+/// Reads the GamesApi stream (GameController.StreamAsync): a JSON array of TurnSnapshot objects written
 /// one at a time, as ASP.NET Core does for IAsyncEnumerable responses, and maps each to UI events.
 /// </summary>
 public sealed class GamesApiClient(HttpClient http, Microsoft.Extensions.Options.IOptions<GamesApiOptions> options)
@@ -75,36 +75,38 @@ public sealed class GamesApiClient(HttpClient http, Microsoft.Extensions.Options
             turns++;
         }
 
-        // The Turn stream carries no outcome, so all we can say is that it finished.
+        // The TurnSnapshot stream carries no outcome, so all we can say is that it finished.
         yield return new GameEnded("Game over", $"Stream ended after {turns} moves");
     }
 }
 
 /// <summary>
-/// Tolerant reader for the library's Turn type as System.Text.Json writes it:
-/// camelCase or PascalCase, enums as numbers or strings, and Board either as a flat
-/// array of squares (Board implements IEnumerable) or as { squares: [[...]] }.
+/// Reads the library's TurnSnapshot as System.Text.Json writes it:
+/// { turn: { player, move: { start, end }, movedPiece, capturedPiece },
+///   before: { value: [squares] }, after: { value: [squares] } }
+/// Property names are matched case-insensitively and enums may be numbers or strings.
 /// </summary>
 internal static class TurnJson
 {
     public sealed record ParsedTurn(MoveInfo Move, Position? Before, Position? After);
 
-    public static ParsedTurn Parse(JsonElement turn)
+    public static ParsedTurn Parse(JsonElement snapshot)
     {
+        var turn = Prop(snapshot, "turn") ?? throw new JsonException("TurnSnapshot has no 'turn'.");
+
         var player = Prop(turn, "player");
         var name = player is { } p ? Prop(p, "name")?.GetString() ?? "" : "";
 
         var move = Prop(turn, "move") ?? throw new JsonException("Turn has no 'move'.");
-        var pieceLocation = Prop(move, "pieceBoardLocation") ?? throw new JsonException("Move has no 'pieceBoardLocation'.");
-        var piece = ParsePiece(Prop(pieceLocation, "piece")) ?? throw new JsonException("Move has no piece.");
-        var from = ParseLocation(Prop(pieceLocation, "location"));
+        var from = ParseLocation(Prop(move, "start"));
         var to = ParseLocation(Prop(move, "end"));
+        var piece = ParsePiece(Prop(turn, "movedPiece")) ?? throw new JsonException("Turn has no 'movedPiece'.");
 
         var colour = player is { } pl && Prop(pl, "colour") is { } c ? ParseColour(c) : piece.Colour;
         var captured = ParsePiece(Prop(turn, "capturedPiece"));
 
-        var before = ParseBoard(Prop(turn, "beforeState"));
-        var after = ParseBoard(Prop(turn, "afterState"));
+        var before = ParseBoard(Prop(snapshot, "before"));
+        var after = ParseBoard(Prop(snapshot, "after"));
 
         // Optional fields the backend may add later; ignored if absent.
         var isCheck = Prop(turn, "isCheck") is { ValueKind: JsonValueKind.True };
@@ -117,13 +119,10 @@ internal static class TurnJson
     {
         if (board is not { } b) return null;
 
-        IEnumerable<JsonElement> squares = b.ValueKind switch
-        {
-            JsonValueKind.Array => b.EnumerateArray(),
-            JsonValueKind.Object when Prop(b, "squares") is { ValueKind: JsonValueKind.Array } rows
-                => rows.EnumerateArray().SelectMany(r => r.EnumerateArray()),
-            _ => []
-        };
+        // BoardSnapshot wraps the Board in "value"; Board serialises as a flat array of its 64 squares.
+        if (b.ValueKind == JsonValueKind.Object && Prop(b, "value") is { } value) b = value;
+
+        IEnumerable<JsonElement> squares = b.ValueKind == JsonValueKind.Array ? b.EnumerateArray() : [];
 
         var result = new PieceInfo?[64];
         var any = false;

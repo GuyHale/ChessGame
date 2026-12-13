@@ -1,6 +1,5 @@
 using Chess.GamesApi;
 using Chess.GamesApi.Games.Standard;
-using Chess.GamesApi.Serialization;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -9,8 +8,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddOpenApi()
     .AddSingleton<StandardChessGame>();
 
-builder.Services.AddControllers()
-    .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new AvailableMovesJsonConverter()));
+builder.Services.AddControllers();
 
 var app = builder.Build();
 

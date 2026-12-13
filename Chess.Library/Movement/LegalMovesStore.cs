@@ -35,14 +35,22 @@ public class LegalMovesStore
 
     private bool IsMoveLegal(Move move, ColourType colour)
     {
+        // Only undo a move that was actually made, otherwise Undo pops a real game move.
+        if (!_boardStateMachine.TryMove(move, out var _))
+        {
+            return false;
+        }
+
         try
         {
-            return _boardStateMachine.TryMove(move, out var _)
-                && !_checkEvaluator.IsInCheck(colour);
+            // CheckEvaluator reads the store's cached moves, so they must reflect the trial position.
+            _possibleMovesStore.Refresh();
+            return !_checkEvaluator.IsInCheck(colour);
         }
         finally
         {
             _boardStateMachine.Undo();
+            _possibleMovesStore.Refresh();
         }
     }
 }

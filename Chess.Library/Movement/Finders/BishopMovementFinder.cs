@@ -49,7 +49,7 @@ public static class BishopMovementFinder
             MovementDirectionType.PositiveXPositiveY => (rowIdx + 1, colIdx + 1),
             MovementDirectionType.PositiveXNegativeY => (rowIdx + 1, colIdx - 1),
             MovementDirectionType.NegativeXPositiveY => (rowIdx - 1, colIdx + 1),
-            MovementDirectionType.NegativeXNegativeY => (rowIdx - 1, colIdx + 1),
+            MovementDirectionType.NegativeXNegativeY => (rowIdx - 1, colIdx - 1),
             _ => throw new ArgumentOutOfRangeException(nameof(direction), direction, null)
         };
 
