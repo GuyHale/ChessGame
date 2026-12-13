@@ -1,16 +1,45 @@
+using Chess.Library.Boards;
 using Chess.Library.Entities;
-using Chess.Library.Entities.Boards;
-using Chess.Library.Entities.Pieces;
-using Chess.Library.Movement.MoveStores;
+using Chess.Library.Movement;
 
 namespace Chess.Library.Turns;
 
-public static class TurnEngine
+public class TurnEngine
 {
-    public static Turn Execute(Player player, AvailableMoveStore availableMovesStore, Board board, Move move)
+    private readonly BoardStateMachine _stateMachine;
+    private PossibleMovesStore _possibleMovesStore;
+
+    public TurnEngine(BoardStateMachine stateMachine, PossibleMovesStore possibleMovesStore)
     {
-        (Board newBoard, Piece? capturedPiece) = BoardMovementHandler.ApplyMove(board, move);
+        _stateMachine = stateMachine;
+        _possibleMovesStore = possibleMovesStore;
+    }
+    
+    public TurnSnapshot Execute(Player player, Board board, Move move)
+    {
+        var piece = board.GetPiece(move.Start.RowIdx, move.Start.ColIdx);
+
+        if (piece is null)
+        {
+            throw new InvalidOperationException($"Moving piece was not found {move}");
+        }
         
-        return new Turn(player, move, board, newBoard, availableMovesStore.AvailableMoves(player.Colour), capturedPiece);
+        var beforeSnapshot = new BoardSnapshot(board);
+
+        if (!_stateMachine.TryMove(move, out var captured))
+        {
+            throw new InvalidOperationException($"Move could not be completed by state machine: {move}");
+        }
+        
+        _possibleMovesStore.Refresh();
+        
+        var afterSnapshot = new BoardSnapshot(board);
+
+        var turn = new Turn(player,
+            move,
+            piece,
+            captured);
+        
+        return new TurnSnapshot(turn, beforeSnapshot, afterSnapshot);
     }
 }

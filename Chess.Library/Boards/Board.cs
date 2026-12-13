@@ -1,10 +1,12 @@
 using System.Collections;
 using System.Diagnostics.CodeAnalysis;
-using Chess.Library.Entities.Pieces;
+using Chess.Library.Entities;
+using Chess.Library.Movement;
+using Chess.Library.Pieces;
 
-namespace Chess.Library.Entities.Boards;
+namespace Chess.Library.Boards;
 
-public record Board : IEnumerable<BoardSquare>
+public class Board : IEnumerable<BoardSquare>
 {
     public const int Height = 8;
     public const int Width = 8;
@@ -23,10 +25,7 @@ public record Board : IEnumerable<BoardSquare>
     {
         square = null;
         
-        var isRowInBounds = rowIdx >= 0 && rowIdx < Height;
-        var isColInBounds = colIdx >= 0 && colIdx < Width;
-
-        if (!isRowInBounds || !isColInBounds)
+        if (IsInBounds(rowIdx, colIdx))
         {
             return false;
         }
@@ -34,22 +33,49 @@ public record Board : IEnumerable<BoardSquare>
         square = Squares[rowIdx][colIdx];
         return true;
     }
-
+    
     public bool TryGetUnoccupiedSquare(int rowIdx, int colIdx, [MaybeNullWhen(false)] out BoardSquare square)
     {
         return TryGetSquare(rowIdx, colIdx, out square)
                && !square.IsOccupied();
     }
 
-    public BoardLocation? FindPiece(Piece piece)
+    public bool TryMovePiece(Move move, [MaybeNullWhen(false)] out Piece? captured)
     {
-        var square = Squares.SelectMany(x => x)
-            .FirstOrDefault(square => square.Piece == piece);
+        captured = null;
         
-        return square is null
-            ? null
-            : new BoardLocation(square.RowIdx, square.ColIdx);
+        var start = move.Start;
+        var end = move.End;
+        
+        if (!IsInBounds(start.RowIdx, start.ColIdx)
+            || !IsInBounds(end.RowIdx, end.ColIdx)
+            || !HasPiece(start.RowIdx, start.ColIdx, out var movingPiece))
+        {
+            return false;
+        }
+        
+        captured = Squares[end.RowIdx][end.ColIdx].Piece;
+        
+        Squares[end.RowIdx][end.ColIdx].Piece = movingPiece;
+        Squares[start.RowIdx][start.ColIdx].Piece = null;
+        return true;
     }
+    
+    public Piece? GetPiece(int rowIdx, int colIdx) => Squares[rowIdx][colIdx].Piece;
+
+    private bool HasPiece(int row, int col, [MaybeNullWhen(false)] out Piece? piece)
+    {
+        piece = null;
+        var hasPiece = Squares[row][col].IsOccupied();
+
+        if (hasPiece)
+        {
+            piece = Squares[row][col].Piece;
+        }
+        
+        return hasPiece;
+    }
+    
 
     private void InitialiseSquares()
     {
@@ -76,5 +102,12 @@ public record Board : IEnumerable<BoardSquare>
     IEnumerator IEnumerable.GetEnumerator()
     {
         return GetEnumerator();
+    }
+    
+    private static bool IsInBounds(int rowIdx, int colIdx)
+    {
+        var isRowInBounds = rowIdx >= 0 && rowIdx < Height;
+        var isColInBounds = colIdx >= 0 && colIdx < Width;
+        return isRowInBounds && isColInBounds;
     }
 }

@@ -1,6 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Chess.Library.Movement.MoveStores;
+using Chess.Library.Movement;
 
 namespace Chess.GamesApi.Serialization;
 
@@ -9,12 +9,12 @@ namespace Chess.GamesApi.Serialization;
 /// dictionary key. Writes it as a list instead:
 /// [{ "piece": {...}, "location": {...}, "moves": [{...}] }]
 /// </summary>
-public sealed class AvailableMovesJsonConverter : JsonConverter<AvailableMoves>
+public sealed class AvailableMovesJsonConverter : JsonConverter<Moves>
 {
-    public override AvailableMoves Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    public override Moves Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
         => throw new NotSupportedException("AvailableMoves is only serialised for output.");
 
-    public override void Write(Utf8JsonWriter writer, AvailableMoves value, JsonSerializerOptions options)
+    public override void Write(Utf8JsonWriter writer, Moves value, JsonSerializerOptions options)
     {
         writer.WriteStartArray();
         foreach (var (pieceBoardLocation, moves) in value)

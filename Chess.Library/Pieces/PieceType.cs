@@ -1,4 +1,4 @@
-namespace Chess.Library.Entities.Pieces;
+namespace Chess.Library.Pieces;
 
 public enum PieceType
 {

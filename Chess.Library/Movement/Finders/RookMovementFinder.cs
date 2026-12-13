@@ -1,27 +1,29 @@
+using Chess.Library.Boards;
 using Chess.Library.Entities;
-using Chess.Library.Entities.Boards;
-using Chess.Library.Entities.Pieces;
 
-namespace Chess.Library.Movement.MoveFinders;
+namespace Chess.Library.Movement.Finders;
 
-public static class BishopMovementFinder
+public static class RookMovementFinder
 {
-    private static readonly MovementDirectionType[] MovementDirectionTypes = Enum.GetValues<MovementDirectionType>();
+    private static readonly MovementDirectionType[] MovementDirectionTypes 
+        = Enum.GetValues<MovementDirectionType>();
     
-    public static HashSet<BoardLocation> Find(PieceBoardLocation piece, Board board)
+    public static HashSet<BoardLocation> Find(BoardLocation location,
+        ColourType colour,
+        Board board)
     {
-        var opposite = piece.Piece.ColourType.ToOpposite();
+        var opposite = colour.ToOpposite();
         var set = new HashSet<BoardLocation>();
         
         foreach (var direction in MovementDirectionTypes)
         {
-            FindMovesAlongAxis(piece, board, set, opposite, direction);
+            FindMovesAlongAxis(location, board, set, opposite, direction);
         }
         
         return set;
     }
 
-    private static void FindMovesAlongAxis(PieceBoardLocation pieceBoardLocation,
+    private static void FindMovesAlongAxis(BoardLocation location,
         Board board,
         HashSet<BoardLocation> moves,
         ColourType opposingColour,
@@ -30,7 +32,7 @@ public static class BishopMovementFinder
         BoardSquare square;
 
         (var nextRowIdx, var nextColIdx) 
-            = NextSquareLocation(pieceBoardLocation.Location.RowIdx, pieceBoardLocation.Location.ColIdx, direction);
+            = NextSquareLocation(location.RowIdx, location.ColIdx, direction);
         
         while (board.TryGetUnoccupiedSquare(nextRowIdx, nextColIdx, out square))
         {
@@ -47,18 +49,18 @@ public static class BishopMovementFinder
     private static (int RowIdx, int ColIdx) NextSquareLocation(int rowIdx, int colIdx, MovementDirectionType direction) =>
         direction switch
         {
-            MovementDirectionType.PositiveXPositiveY => (rowIdx + 1, colIdx + 1),
-            MovementDirectionType.PositiveXNegativeY => (rowIdx + 1, colIdx - 1),
-            MovementDirectionType.NegativeXPositiveY => (rowIdx - 1, colIdx + 1),
-            MovementDirectionType.NegativeXNegativeY => (rowIdx - 1, colIdx + 1),
+            MovementDirectionType.PositiveXAxis => (rowIdx, colIdx + 1),
+            MovementDirectionType.PositiveYAxis => (rowIdx + 1, colIdx),
+            MovementDirectionType.NegativeXAxis => (rowIdx, colIdx - 1),
+            MovementDirectionType.NegativeYAxis => (rowIdx - 1, colIdx),
             _ => throw new ArgumentOutOfRangeException(nameof(direction), direction, null)
         };
-
+    
     private enum MovementDirectionType
     {
-        PositiveXPositiveY,
-        PositiveXNegativeY,
-        NegativeXPositiveY,
-        NegativeXNegativeY
+        PositiveXAxis,
+        NegativeXAxis,
+        PositiveYAxis,
+        NegativeYAxis,
     }
 }

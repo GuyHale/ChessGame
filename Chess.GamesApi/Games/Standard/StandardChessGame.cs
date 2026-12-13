@@ -1,20 +1,22 @@
 using System.Runtime.CompilerServices;
 using Chess.GamesApi.Entities;
+using Chess.Library.Boards;
 using Chess.Library.Entities;
-using Chess.Library.Entities.Boards;
 using Chess.Library.Evaluators;
-using Chess.Library.Movement.MoveStores;
+using Chess.Library.Movement;
 using Chess.Library.Turns;
 
 namespace Chess.GamesApi.Games.Standard;
 
 public class StandardChessGame
 {
-    private readonly AvailableMoveStore _movesStore;
+    private readonly PossibleMovesStore _possibleMovesStore;
+    private readonly LegalMovesStore _legalMovesStore;
     private readonly CheckmateEvaluator _checkmateEvaluator;
     private StalemateEvaluator _stalemateEvaluator;
     private readonly CheckEvaluator _checkEvaluator;
-    private readonly InsufficientMaterialEvaluator _insufficientMaterialEvaluator;
+    private readonly BoardStateMachine _boardStateMachine;
+    private readonly TurnEngine _turnEngine;
 
     private readonly object _readTurnsLockObj = new();
     
@@ -26,21 +28,23 @@ public class StandardChessGame
         Board = new(true);
         StandardChessGameBoardInitialiser.Initialise(Board);
         
-        var boardLocationsUnderAttackStore = new BoardLocationsUnderAttackStore(Board);
-        _checkEvaluator = new(boardLocationsUnderAttackStore);
-        _movesStore = new(Board, boardLocationsUnderAttackStore);
-        _checkmateEvaluator = new(_movesStore, _checkEvaluator);
-        _stalemateEvaluator = new(_movesStore, _checkEvaluator);
-        _insufficientMaterialEvaluator = new(_movesStore);
+        _boardStateMachine = new(Board);
+        _possibleMovesStore = new PossibleMovesStore(Board);
+        
+        _checkEvaluator = new(_possibleMovesStore);
+        _legalMovesStore = new(_boardStateMachine, _possibleMovesStore, _checkEvaluator);
+        _checkmateEvaluator = new(_legalMovesStore, _checkEvaluator);
+        _stalemateEvaluator = new(_legalMovesStore, _checkEvaluator);
+        _turnEngine = new(_boardStateMachine, _possibleMovesStore);
     }
     
     public Board Board { get; private set; }
     public Player White { get; init; }
     public Player Black { get; init; }
 
-    private readonly List<Turn> _turns = [];
+    private readonly List<TurnSnapshot> _turns = [];
 
-    public List<Turn> Turns
+    public List<TurnSnapshot> Turns
     {
         get
         {
@@ -54,7 +58,7 @@ public class StandardChessGame
     // TODO Draws by repetition
     // TODO Prawn promotion
     // TODO Castling as a possible move
-    public async IAsyncEnumerable<Turn> Play([EnumeratorCancellation] CancellationToken ct)
+    public async IAsyncEnumerable<TurnSnapshot> Play([EnumeratorCancellation] CancellationToken ct)
     {
         var colourToPlay = ColourType.White;
         
@@ -62,28 +66,22 @@ public class StandardChessGame
         {
             var playing = Playing(colourToPlay);
             
-            var possibleMovesByPiece = _movesStore.AvailableMoves(colourToPlay);
-            var pieceToPlayMoves = possibleMovesByPiece.ToList()[Random.Shared.Next(0, possibleMovesByPiece.Count)];
-            var endLocation = pieceToPlayMoves.Value.ToList()[Random.Shared.Next(0, pieceToPlayMoves.Value.Count)];
-            
-            var move = new Move(pieceToPlayMoves.Key, endLocation);
+            var moves = _legalMovesStore.Get(colourToPlay);
+            var move = moves.ToList()[Random.Shared.Next(moves.Count() - 1)];
 
-            var turn = TurnEngine.Execute(playing, _movesStore, Board, move);
+            var turnSnapshot = _turnEngine.Execute(playing, Board, move);
             
-            yield return turn;
+            yield return turnSnapshot;
             
             lock (_readTurnsLockObj)
             {
-                _turns.Add(turn);
+                _turns.Add(turnSnapshot);
                 Console.WriteLine("Turn number {0}, Player: {1}, Details {2}", _turns.Count, playing, move);
             }
             
-            _movesStore.Refresh(turn.AfterState);
-            Board = turn.AfterState;
-
-            if (turn.CapturedPiece is not null)
+            if (turnSnapshot.Turn.CapturedPiece is not null)
             {
-                Console.WriteLine("Player: {0}, Captured {1}", playing, turn.CapturedPiece);
+                Console.WriteLine("Player: {0}, Captured {1}", playing, turnSnapshot.Turn.CapturedPiece);
             }
 
             colourToPlay = colourToPlay.ToOpposite();
@@ -113,7 +111,7 @@ public class StandardChessGame
     private (GameStateType StateType, GameOutcomeType OutcomeType) GameProgression()
     {
         if (_stalemateEvaluator.IsStalemate()
-            || _insufficientMaterialEvaluator.IsDraw())
+            || InsufficientMaterialEvaluator.IsDraw(Board))
         {
             return (GameStateType.Complete, GameOutcomeType.Draw);
         }

@@ -1,21 +1,22 @@
+using Chess.Library.Boards;
 using Chess.Library.Entities;
-using Chess.Library.Entities.Boards;
-using Chess.Library.Entities.Pieces;
 
-namespace Chess.Library.Movement.MoveFinders;
+namespace Chess.Library.Movement.Finders;
 
 public static class PawnMovementFinder
 {
-    public static HashSet<BoardLocation> Find(PieceBoardLocation pieceBoardLocation, Board board)
+    public static HashSet<BoardLocation> Find(BoardLocation location,
+        ColourType colourType,
+        Board board)
     {
-        var colour = pieceBoardLocation.Piece.ColourType;
+        var colour = colourType;
         
-        var nextRowIdx = pieceBoardLocation.Location.RowIdx + (colour.IsWhite() ? 1 : -1);
+        var nextRowIdx = location.RowIdx + (colour.IsWhite() ? 1 : -1);
 
         var movesSet = new HashSet<BoardLocation>();
 
-        AddForwardMoves(pieceBoardLocation.Location, board, nextRowIdx, movesSet, colour);
-        AddTakingMoves(pieceBoardLocation.Location, board, colour, nextRowIdx, movesSet);
+        AddForwardMoves(location, board, nextRowIdx, movesSet, colour);
+        AddTakingMoves(location, board, colour, nextRowIdx, movesSet);
         
         return movesSet;
     }

@@ -1,4 +1,6 @@
-﻿namespace Chess.Library.Entities.Pieces;
+﻿using Chess.Library.Entities;
+
+namespace Chess.Library.Pieces;
 
 public record Piece
 {

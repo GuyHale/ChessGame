@@ -1,9 +1,9 @@
 using System.Collections;
+using Chess.Library.Boards;
 using Chess.Library.Entities;
-using Chess.Library.Entities.Boards;
-using Chess.Library.Entities.Pieces;
+using Chess.Library.Pieces;
 
-namespace Chess.Library.Movement.MoveStores;
+namespace Chess.Library.Movement;
 
 public class ActivePlayerPieces : IEnumerable<KeyValuePair<Piece, BoardLocation>>
 {

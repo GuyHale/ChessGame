@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using Chess.GamesApi.Games.Standard;
 using Chess.Library.Entities;
+using Chess.Library.Turns;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Chess.GamesApi;
@@ -16,7 +17,7 @@ public class GameController : ControllerBase
     }
 
     [HttpPost]
-    public async IAsyncEnumerable<Turn> StreamAsync([EnumeratorCancellation] CancellationToken ct)
+    public async IAsyncEnumerable<TurnSnapshot> StreamAsync([EnumeratorCancellation] CancellationToken ct)
     {
         var game = new StandardChessGame();
         var turnsAsyncEnumerable = game.Play(ct);

@@ -1,8 +1,9 @@
-using Chess.Library.Entities.Pieces;
+using Chess.Library.Entities;
+using Chess.Library.Pieces;
 
-namespace Chess.Library.Entities.Boards;
+namespace Chess.Library.Boards;
 
-public record BoardSquare
+public class BoardSquare
 {
     public BoardSquare(ColourType colour, int rowIdx, int colIdx)
     {
@@ -12,7 +13,7 @@ public record BoardSquare
     }
     
     public ColourType ColourType { get; init; }
-    public Piece? Piece { get; init; }
+    public Piece? Piece { get; set; }
     public int RowIdx { get; init; }
     public int ColIdx { get; init; }
     

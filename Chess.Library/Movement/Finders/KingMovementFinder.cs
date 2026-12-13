@@ -1,20 +1,21 @@
+using Chess.Library.Boards;
 using Chess.Library.Entities;
-using Chess.Library.Entities.Boards;
-using Chess.Library.Entities.Pieces;
+using Chess.Library.Pieces;
 
-namespace Chess.Library.Movement.MoveFinders;
+namespace Chess.Library.Movement.Finders;
 
 public static class KingMovementFinder
 {
-    public static HashSet<BoardLocation> Find(PieceBoardLocation pieceBoardLocation,
+    public static HashSet<BoardLocation> Find(BoardLocation location,
+        ColourType colourType,
         Board board)
     {
         var set = new HashSet<BoardLocation>();
 
-        var curRowIdx = pieceBoardLocation.Location.RowIdx;
-        var curColIdx = pieceBoardLocation.Location.ColIdx;
+        var curRowIdx = location.RowIdx;
+        var curColIdx = location.ColIdx;
         
-        var opposingColour = pieceBoardLocation.Piece.ColourType.ToOpposite();
+        var opposingColour = colourType.ToOpposite();
 
         AddJump(curRowIdx + 1, curColIdx - 1, opposingColour, set, board, []);
         AddJump(curRowIdx + 1, curColIdx, opposingColour, set, board, []);

@@ -1,6 +1,6 @@
+using Chess.Library.Boards;
 using Chess.Library.Entities;
-using Chess.Library.Entities.Boards;
-using Chess.Library.Entities.Pieces;
+using Chess.Library.Pieces;
 
 namespace Chess.GamesApi.Games.Standard;
 
@@ -42,12 +42,13 @@ public static class StandardChessGameBoardInitialiser
     {
         for (var i = 0; i < squares.Length; i++)
         {
-            squares[i] = squares[i] with { Piece = new Piece(PieceType.Pawn, colour, i) };
+            SetPiece(squares, i, PieceType.Pawn, colour, i);
         }
     }
 
     private static void SetPiece(BoardSquare[] squares, int idx, PieceType pieceType, ColourType colour, int number = 0)
     {
-        squares[idx] = squares[idx] with { Piece = new Piece(pieceType, colour, number) };
+        squares[idx] = squares[idx].DeepClone();
+        squares[idx].Piece = new Piece(pieceType, colour, number);
     }
 }

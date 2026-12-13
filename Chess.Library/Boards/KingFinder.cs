@@ -1,8 +1,7 @@
 using Chess.Library.Entities;
-using Chess.Library.Entities.Boards;
-using Chess.Library.Entities.Pieces;
+using Chess.Library.Pieces;
 
-namespace Chess.Library.Location;
+namespace Chess.Library.Boards;
 
 public static class KingFinder
 {
