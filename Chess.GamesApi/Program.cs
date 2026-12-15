@@ -1,5 +1,4 @@
-using Chess.GamesApi;
-using Chess.GamesApi.Games.Standard;
+using Chess.GamesApi.Games.Sessions;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -8,7 +7,8 @@ builder.AddServiceDefaults();
 // Add services to the container.
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi()
-    .AddSingleton<StandardChessGame>();
+    .AddSingleton<GameStore>()
+    .AddHostedService<GameCleanupService>();
 
 builder.Services.AddControllers();
 
