@@ -1,4 +1,4 @@
-<Project Sdk="Aspire.AppHost.Sdk/13.6.4">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -8,14 +8,13 @@
     <UserSecretsId>1cfd9255-66d4-437e-b0d7-cedc792e6a80</UserSecretsId>
   </PropertyGroup>
 
+  <!-- Aspire 17 runs the dashboard and orchestrator from the installed Aspire CLI (https://get.aspire.dev),
+       so the CLI version should match these packages. -->
   <ItemGroup>
+    <PackageReference Include="Aspire.Hosting.AppHost" Version="17.0.1" />
+    <PackageReference Include="Aspire.Hosting.Dotnet" Version="17.0.1" />
     <!-- Docker Compose publishing: `aspire publish` writes docker-compose.yaml and .env. -->
-    <PackageReference Include="Aspire.Hosting.Docker" Version="13.6.4" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <ProjectReference Include="..\Chess.GamesApi\Chess.GamesApi.csproj" />
-    <ProjectReference Include="..\Chess.Web\Chess.Web.csproj" />
+    <PackageReference Include="Aspire.Hosting.Docker" Version="17.0.1" />
   </ItemGroup>
 
 </Project>

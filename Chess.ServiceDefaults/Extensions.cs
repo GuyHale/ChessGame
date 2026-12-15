@@ -10,7 +10,7 @@ using OpenTelemetry.Trace;
 namespace Microsoft.Extensions.Hosting;
 
 // Common Aspire wiring shared by every service: OpenTelemetry, health checks and service discovery.
-// Based on the Aspire 13.6.4 service-defaults template. See https://aka.ms/aspire/service-defaults
+// Based on the Aspire 17.0.1 service-defaults template. See https://aka.ms/aspire/service-defaults
 public static class Extensions
 {
     private const string HealthEndpointPath = "/health";
