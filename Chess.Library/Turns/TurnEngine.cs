@@ -1,5 +1,6 @@
 using Chess.Library.Boards;
 using Chess.Library.Entities;
+using Chess.Library.Evaluators;
 using Chess.Library.Movement;
 using Chess.Library.Movement.Stores;
 
@@ -8,18 +9,16 @@ namespace Chess.Library.Turns;
 public class TurnEngine
 {
     private readonly BoardStateMachine _stateMachine;
-    private PossibleMovesStore _possibleMovesStore;
 
-    public TurnEngine(BoardStateMachine stateMachine, PossibleMovesStore possibleMovesStore)
+    public TurnEngine(BoardStateMachine stateMachine)
     {
         _stateMachine = stateMachine;
-        _possibleMovesStore = possibleMovesStore;
     }
     
     public TurnSnapshot Execute(Player player, Board board, Move move)
     {
         var piece = board.GetPiece(move.Start.RowIdx, move.Start.ColIdx);
-
+        
         if (piece is null)
         {
             throw new InvalidOperationException($"Moving piece was not found {move}");
@@ -31,8 +30,6 @@ public class TurnEngine
         {
             throw new InvalidOperationException($"Move could not be completed by state machine: {move}");
         }
-        
-        _possibleMovesStore.Refresh();
         
         var afterSnapshot = new BoardSnapshot(board);
 

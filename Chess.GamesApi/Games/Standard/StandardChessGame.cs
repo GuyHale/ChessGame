@@ -41,9 +41,9 @@ public class StandardChessGame
         _legalMovesStore = new(_boardStateMachine, _possibleMovesStore, _captureMovesStore, _checkEvaluator);
         _checkmateEvaluator = new(_captureMovesStore, _checkEvaluator);
         _stalemateEvaluator = new(_legalMovesStore, _checkEvaluator);
-        _turnEngine = new(_boardStateMachine, _possibleMovesStore);
         _castlingOptionsEvaluator = new(Board, _captureMovesStore, _checkEvaluator);
         _castleMoveGenerator = new(_boardStateMachine, Board, _castlingOptionsEvaluator);
+        _turnEngine = new(_boardStateMachine);
     }
     
     public Board Board { get; private set; }
@@ -79,6 +79,10 @@ public class StandardChessGame
              var turnSnapshot = shouldCastle 
                  ? Castle(castleMoves, playing)
                  : Move(colourToPlay, playing);
+             
+             _castlingOptionsEvaluator.ProcessMove(turnSnapshot.Turn.Move);
+             _possibleMovesStore.Refresh();
+             _captureMovesStore.Refresh();
              
             yield return turnSnapshot;
             
