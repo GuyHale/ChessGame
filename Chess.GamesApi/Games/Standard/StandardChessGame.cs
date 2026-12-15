@@ -5,7 +5,6 @@ using Chess.Library.Boards;
 using Chess.Library.Castling;
 using Chess.Library.Entities;
 using Chess.Library.Evaluators;
-using Chess.Library.Movement;
 using Chess.Library.Movement.Stores;
 using Chess.Library.Turns;
 

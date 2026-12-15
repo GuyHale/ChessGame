@@ -1,13 +1,31 @@
-using Chess.Library.Entities;
-using Chess.Library.Turns;
+using Chess.Library.Positions;
 
 namespace Chess.Library.Evaluators;
 
-public static class DrawByRepetitionEvaluator
+public class DrawByRepetitionEvaluator
 {
-    // Not implemented - This is quite a challenging rule to implement so will do at a later date.
-    public static bool IsDraw(List<Turn> turns)
+    private readonly Dictionary<Position, int> _positionsCounter = new();
+    private int _maxRepetitions = 0;
+
+    private const int Threshold = 3;
+    
+    public bool Matches()
     {
-        return false;
+        return _maxRepetitions >= Threshold;
+    }
+
+    public void ProcessPosition(Position position)
+    {
+        if (!_positionsCounter.TryGetValue(position, out var positionCounter))
+        {
+            positionCounter = 1;
+            _positionsCounter.Add(position, positionCounter);
+        }
+        else
+        {
+            _positionsCounter[position]++;
+        }
+        
+        _maxRepetitions = Math.Max(_maxRepetitions, _positionsCounter[position]);
     }
 }

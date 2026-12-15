@@ -21,4 +21,30 @@ public class BoardSquare
     
     public bool IsOccupiedByColour(ColourType colour)
         => Piece != null && Piece.ColourType == colour;
+
+    public override bool Equals(object? obj)
+    {
+        if (obj is not BoardSquare other)
+        {
+            return false;
+        }
+        
+        return ColourType == other.ColourType 
+               && RowIdx == other.RowIdx 
+               && ColIdx == other.ColIdx
+               && Piece == other.Piece;
+    }
+
+    protected bool Equals(BoardSquare other)
+    {
+        return ColourType == other.ColourType 
+               && Equals(Piece, other.Piece) 
+               && RowIdx == other.RowIdx 
+               && ColIdx == other.ColIdx;
+    }
+
+    public override int GetHashCode()
+    {
+        return HashCode.Combine((int)ColourType, Piece, RowIdx, ColIdx);
+    }
 }
