@@ -1,0 +1,29 @@
+@using Chess.Web.Model
+
+<div class="player-bar @(ToMove ? "to-move" : "")">
+    <span class="swatch @(Colour == PieceColour.White ? "white" : "black")"></span>
+    <span class="name">@Name</span>
+    <span class="captured" title="Pieces this player has taken">
+        @foreach (var piece in Captured)
+        {
+            <PieceView Piece="piece" />
+        }
+        @if (Advantage > 0)
+        {
+            <span class="advantage">+@Advantage</span>
+        }
+    </span>
+</div>
+
+@code {
+    [Parameter] public string Name { get; set; } = "";
+    [Parameter] public PieceColour Colour { get; set; }
+
+    /// <summary>Opponent pieces this player has captured.</summary>
+    [Parameter] public IReadOnlyList<PieceInfo> Captured { get; set; } = [];
+
+    /// <summary>Material lead in pawns; only shown when positive.</summary>
+    [Parameter] public int Advantage { get; set; }
+
+    [Parameter] public bool ToMove { get; set; }
+}

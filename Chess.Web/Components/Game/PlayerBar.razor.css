@@ -1,0 +1,54 @@
+.player-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.45rem 0.25rem;
+    min-height: 2.4rem;
+    font-size: 0.95rem;
+}
+
+.swatch {
+    width: 0.9rem;
+    height: 0.9rem;
+    border-radius: 3px;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.45);
+    flex: none;
+}
+
+.swatch.white { background: #fbf8f1; }
+.swatch.black { background: #24211e; }
+
+.name {
+    font-weight: 600;
+    color: var(--ink);
+    white-space: nowrap;
+}
+
+.player-bar.to-move .name::after {
+    content: "to move";
+    margin-left: 0.5rem;
+    padding: 0.1rem 0.45rem;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 0.72rem;
+    font-weight: 600;
+    vertical-align: 1px;
+}
+
+.captured {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0;
+    margin-left: auto;
+    font-size: 1.2rem;
+    color: var(--muted);
+}
+
+.advantage {
+    margin-left: 0.4rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--muted);
+}

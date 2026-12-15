@@ -1,26 +1,25 @@
+using Chess.Library.Boards;
 using Chess.Library.Entities;
-using Chess.Library.Location;
-using Chess.Library.Movement.MoveStores;
+using Chess.Library.Movement.Stores;
 
 namespace Chess.Library.Evaluators;
 
-public record CheckEvaluator
+public class CheckEvaluator
 {
-    private readonly BoardLocationsUnderAttackStore _boardLocationsUnderThreatStore;
+    private readonly CaptureMovesStore _captureMovesStore;
 
-    public CheckEvaluator(BoardLocationsUnderAttackStore boardLocationsUnderThreatStore)
+    public CheckEvaluator(CaptureMovesStore captureMovesStore)
     {
-        _boardLocationsUnderThreatStore = boardLocationsUnderThreatStore;
+        _captureMovesStore = captureMovesStore;
     }
 
     public bool IsInCheck(ColourType colour)
     {
-        var kingPieceLocation = KingFinder.Find(_boardLocationsUnderThreatStore.Board, colour);
-
-        if (!_boardLocationsUnderThreatStore.TryGetSquares(colour.ToOpposite(), out var attackingThreat))
-        {
-            throw new Exception("Opposition has no attacking threat.");
-        }
-        return attackingThreat.Contains(kingPieceLocation);
+        var kingPieceSquare = _captureMovesStore.Board.FindKingSquare(colour);
+        var kingPieceLocation = new BoardLocation(kingPieceSquare.RowIdx, kingPieceSquare.ColIdx);
+        
+        var opponentCaptureMoves = _captureMovesStore.Get(colour.ToOpposite());
+        
+        return opponentCaptureMoves.Any(move => move.End == kingPieceLocation);
     }
 }

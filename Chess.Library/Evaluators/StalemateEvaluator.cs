@@ -1,17 +1,18 @@
 using Chess.Library.Entities;
-using Chess.Library.Movement.MoveStores;
+using Chess.Library.Movement;
+using Chess.Library.Movement.Stores;
 
 namespace Chess.Library.Evaluators;
 
 public class StalemateEvaluator
 {
-    private readonly AvailableMoveStore _availableAvailableMovesStore;
+    private readonly LegalMovesStore _legalMovesStore;
     private readonly CheckEvaluator _checkEvaluator;
 
-    public StalemateEvaluator(AvailableMoveStore availableAvailableMovesStore,
+    public StalemateEvaluator(LegalMovesStore logalMovesStore,
         CheckEvaluator checkEvaluator)
     {
-        _availableAvailableMovesStore = availableAvailableMovesStore;
+        _legalMovesStore = logalMovesStore;
         _checkEvaluator = checkEvaluator;
     }
     
@@ -19,6 +20,6 @@ public class StalemateEvaluator
                                  || IsInStalemate(ColourType.Black);
 
     public bool IsInStalemate(ColourType colourType)
-        => _availableAvailableMovesStore.AvailableMoves(colourType).Count == 0
+        => !_legalMovesStore.Get(colourType).Any()
            && !_checkEvaluator.IsInCheck(colourType);
 }

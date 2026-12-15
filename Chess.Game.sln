@@ -2,7 +2,14 @@
 Microsoft Visual Studio Solution File, Format Version 12.00
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Chess.Library", "Chess.Library\Chess.Library.csproj", "{A3CBEC7A-2FF9-4268-AB3A-7DB7E88B21F7}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Chess.Console", "Chess.Console\Chess.Console.csproj", "{D467CD00-D3E3-41CA-B96E-FF153CAE6550}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Chess.GamesApi", "Chess.GamesApi\Chess.GamesApi.csproj", "{8B83C618-84E5-4012-8740-6558EFCC9B2A}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Solution Items", "Solution Items", "{FAF7C3D3-B066-4EFE-909E-D11DD115624B}"
+	ProjectSection(SolutionItems) = preProject
+		compose.yaml = compose.yaml
+	EndProjectSection
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Chess.Web", "Chess.Web\Chess.Web.csproj", "{6B1E5C3A-4F7D-4E2B-9C1A-3D5E7F9A1B2C}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -14,9 +21,13 @@ Global
 		{A3CBEC7A-2FF9-4268-AB3A-7DB7E88B21F7}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{A3CBEC7A-2FF9-4268-AB3A-7DB7E88B21F7}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{A3CBEC7A-2FF9-4268-AB3A-7DB7E88B21F7}.Release|Any CPU.Build.0 = Release|Any CPU
-		{D467CD00-D3E3-41CA-B96E-FF153CAE6550}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{D467CD00-D3E3-41CA-B96E-FF153CAE6550}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{D467CD00-D3E3-41CA-B96E-FF153CAE6550}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{D467CD00-D3E3-41CA-B96E-FF153CAE6550}.Release|Any CPU.Build.0 = Release|Any CPU
+		{8B83C618-84E5-4012-8740-6558EFCC9B2A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{8B83C618-84E5-4012-8740-6558EFCC9B2A}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{8B83C618-84E5-4012-8740-6558EFCC9B2A}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{8B83C618-84E5-4012-8740-6558EFCC9B2A}.Release|Any CPU.Build.0 = Release|Any CPU
+		{6B1E5C3A-4F7D-4E2B-9C1A-3D5E7F9A1B2C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6B1E5C3A-4F7D-4E2B-9C1A-3D5E7F9A1B2C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6B1E5C3A-4F7D-4E2B-9C1A-3D5E7F9A1B2C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6B1E5C3A-4F7D-4E2B-9C1A-3D5E7F9A1B2C}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal
