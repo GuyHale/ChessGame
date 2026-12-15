@@ -41,20 +41,20 @@ public class CaptureMovesStore : IEndOfTurnAction
         
         foreach (var activePiece in activePieces)
         {
-            var location = activePiece.Value;
+            var location = activePiece.Key;
             
-            var possiblePieceMoves = activePiece.Key.PieceType switch
+            var possiblePieceMoves = activePiece.Value.PieceType switch
             {
-                PieceType.Pawn => PawnMovementFinder.FindCaptures(location, activePiece.Key.ColourType, Board),
-                PieceType.Knight => KnightMovementFinder.Find(location, activePiece.Key.ColourType, Board),
-                PieceType.Bishop => BishopMovementFinder.Find(location, activePiece.Key.ColourType, Board),
-                PieceType.Rook => RookMovementFinder.Find(location, activePiece.Key.ColourType, Board),
-                PieceType.Queen => QueenMovementFinder.Find(location, activePiece.Key.ColourType, Board),
-                PieceType.King => KingMovementFinder.Find(location, activePiece.Key.ColourType, Board),
+                PieceType.Pawn => PawnMovementFinder.FindCaptures(location, activePiece.Value.ColourType, Board),
+                PieceType.Knight => KnightMovementFinder.Find(location, activePiece.Value.ColourType, Board),
+                PieceType.Bishop => BishopMovementFinder.Find(location, activePiece.Value.ColourType, Board),
+                PieceType.Rook => RookMovementFinder.Find(location, activePiece.Value.ColourType, Board),
+                PieceType.Queen => QueenMovementFinder.Find(location, activePiece.Value.ColourType, Board),
+                PieceType.King => KingMovementFinder.Find(location, activePiece.Value.ColourType, Board),
                 _ => throw new NotImplementedException()
             };
             
-            var possibleMoves = GetPossibleMoves(activePiece.Value, possiblePieceMoves);
+            var possibleMoves = GetPossibleMoves(activePiece.Key, possiblePieceMoves);
             
             moves.UnionWith(possibleMoves);
         }

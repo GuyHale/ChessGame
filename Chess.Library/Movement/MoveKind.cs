@@ -10,4 +10,5 @@ public enum MoveKind
     CastleKingside = 1,
     CastleQueenside = 2,
     EnPassant = 3,
+    Promotion = 4,
 }

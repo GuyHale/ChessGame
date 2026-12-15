@@ -54,23 +54,35 @@ public sealed class TestGame
     }
 
     /// <summary>Plays the legal move from one square to another for the side to move.</summary>
-    public Move Play(string from, string to)
+    public Move Play(string from, string to, PieceType? promoteTo = null)
     {
         var start = Fen.Square(from);
         var end = Fen.Square(to);
-        var matches = LegalMoves().Where(m => m.Start == start && m.End == end).ToList();
-        Assert.True(matches.Count == 1, $"Expected exactly one legal move {from}-{to} for {SideToMove}, found {matches.Count}");
+        var matches = LegalMoves().Where(m => m.Start == start && m.End == end && m.PromoteTo == promoteTo).ToList();
+        Assert.True(matches.Count == 1, $"Expected exactly one legal move {from}-{to}{promoteTo} for {SideToMove}, found {matches.Count}");
 
         Assert.True(StateMachine.TryMove(matches[0], out _));
         Refresh();
         return matches[0];
     }
 
+    /// <summary>Plays moves in UCI style, e.g. "e2e4", or "a7a8q" to promote.</summary>
     public void Play(params string[] moves)
     {
         foreach (var move in moves)
         {
-            Play(move[..2], move[2..4]);
+            PieceType? promoteTo = move.Length > 4
+                ? move[4] switch
+                {
+                    'q' => PieceType.Queen,
+                    'r' => PieceType.Rook,
+                    'b' => PieceType.Bishop,
+                    'n' => PieceType.Knight,
+                    _ => throw new ArgumentException($"Unknown promotion piece in {move}", nameof(moves)),
+                }
+                : null;
+
+            Play(move[..2], move[2..4], promoteTo);
         }
     }
 

@@ -88,7 +88,7 @@ public class EnPassantTests
 
         game.Play("d7", "d5");
 
-        // Check the generator itself too: the state machine would also reject the bad move later.
+        // Check the generator itself: the state machine applies whatever it is given.
         var generated = new EnPassantEvaluator(game.Board, game.StateMachine).Generate(ColourType.White);
         Assert.All(generated, move => Assert.Equal(Fen.Square("e5"), move.Start));
         Assert.All(EnPassantMoves(game), move => Assert.Equal(Fen.Square("e5"), move.Start));

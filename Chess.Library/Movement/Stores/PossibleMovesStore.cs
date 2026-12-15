@@ -2,6 +2,7 @@ using Chess.Library.Boards;
 using Chess.Library.Entities;
 using Chess.Library.Movement.Finders;
 using Chess.Library.Pieces;
+using Chess.Library.Promotion;
 using Chess.Library.Turns;
 
 namespace Chess.Library.Movement.Stores;
@@ -41,31 +42,41 @@ public class PossibleMovesStore : IEndOfTurnAction
         
         foreach (var activePiece in activePieces)
         {
-            var location = activePiece.Value;
+            var location = activePiece.Key;
             
-            var possiblePieceMoves = activePiece.Key.PieceType switch
+            var possiblePieceMoves = activePiece.Value.PieceType switch
             {
-                PieceType.Pawn => PawnMovementFinder.Find(location, activePiece.Key.ColourType, Board),
-                PieceType.Knight => KnightMovementFinder.Find(location, activePiece.Key.ColourType, Board),
-                PieceType.Bishop => BishopMovementFinder.Find(location, activePiece.Key.ColourType, Board),
-                PieceType.Rook => RookMovementFinder.Find(location, activePiece.Key.ColourType, Board),
-                PieceType.Queen => QueenMovementFinder.Find(location, activePiece.Key.ColourType, Board),
-                PieceType.King => KingMovementFinder.Find(location, activePiece.Key.ColourType, Board),
+                PieceType.Pawn => PawnMovementFinder.Find(location, activePiece.Value.ColourType, Board),
+                PieceType.Knight => KnightMovementFinder.Find(location, activePiece.Value.ColourType, Board),
+                PieceType.Bishop => BishopMovementFinder.Find(location, activePiece.Value.ColourType, Board),
+                PieceType.Rook => RookMovementFinder.Find(location, activePiece.Value.ColourType, Board),
+                PieceType.Queen => QueenMovementFinder.Find(location, activePiece.Value.ColourType, Board),
+                PieceType.King => KingMovementFinder.Find(location, activePiece.Value.ColourType, Board),
                 _ => throw new NotImplementedException()
             };
             
-            var possibleMoves = GetPossibleMoves(activePiece.Value, possiblePieceMoves);
+            var possibleMoves = GetPossibleMoves(location, activePiece.Value, possiblePieceMoves);
             
             moves.UnionWith(possibleMoves);
         }
     }
 
-    private HashSet<Move> GetPossibleMoves(BoardLocation start, HashSet<BoardLocation> possibleEndLocations)
+    private HashSet<Move> GetPossibleMoves(BoardLocation start,
+        Piece piece,
+        HashSet<BoardLocation> possibleEndLocations)
     {
         HashSet<Move> moves = [];
 
         foreach (var end in possibleEndLocations)
         {
+            // A pawn reaching its last rank must promote, so it gets one move per promotion piece.
+            if (piece.IsPawn()
+                && PawnPromotion.IsPromotionSquare(end, piece.ColourType))
+            {
+                moves.UnionWith(PawnPromotion.ToPromotionMoves(start, end));
+                continue;
+            }
+
             moves.Add(new Move(start, end));
         }
         

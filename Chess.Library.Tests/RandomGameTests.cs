@@ -1,9 +1,11 @@
+using Chess.Library.Boards;
 using Chess.Library.Entities;
 using Chess.Library.Evaluators;
 using Chess.Library.Movement;
 using Chess.Library.Movement.Stores;
 using Chess.Library.Pieces;
 using Chess.Library.Positions;
+using Chess.Library.Promotion;
 using Chess.Library.Tests.Support;
 
 namespace Chess.Library.Tests;
@@ -40,6 +42,7 @@ public class RandomGameTests
     {
         var game = TestGame.Standard();
         var repetition = new DrawByRepetitionEvaluator();
+        var fiftyMoveRule = new FiftyMoveRuleEvaluator(game.StateMachine);
         repetition.ProcessPosition(game.Key());
 
         for (var ply = 0; ply < MaxPlies; ply++)
@@ -63,7 +66,7 @@ public class RandomGameTests
             }
 
             var move = ChooseMove(game, moves, random);
-            Assert.True(game.StateMachine.TryMove(move, out var captured));
+            Assert.True(game.StateMachine.TryMove(move, out _));
             game.Possible.Refresh();
             game.Captures.Refresh();
             totals[move.Kind] = totals.GetValueOrDefault(move.Kind) + 1;
@@ -72,9 +75,9 @@ public class RandomGameTests
             Assert.Equal(mover.ToOpposite(), game.SideToMove);
             Assert.Equal(1, CountKings(game, ColourType.White));
             Assert.Equal(1, CountKings(game, ColourType.Black));
+            Assert.False(PawnOnLastRank(game), $"A pawn was left on its last rank after {move}");
 
-            var irreversible = captured is not null || game.Board.GetPiece(move.End.RowIdx, move.End.ColIdx)!.IsPawn();
-            repetition.ProcessPosition(game.Key(), irreversible);
+            repetition.ProcessPosition(game.Key(), game.State.HalfmoveClock == 0);
 
             if (repetition.Matches())
             {
@@ -84,6 +87,11 @@ public class RandomGameTests
             if (InsufficientMaterialEvaluator.IsDraw(game.Board))
             {
                 return "insufficient material";
+            }
+
+            if (fiftyMoveRule.IsDraw())
+            {
+                return "fifty-move rule";
             }
         }
 
@@ -116,6 +124,11 @@ public class RandomGameTests
         var attacks = new CaptureMovesStore(game.Board).Get(colour.ToOpposite());
         return attacks.Any(m => m.End.RowIdx == king.RowIdx && m.End.ColIdx == king.ColIdx);
     }
+
+    private static bool PawnOnLastRank(TestGame game)
+        => game.Board.Any(square => square.Piece is { } piece
+                                    && piece.IsPawn()
+                                    && PawnPromotion.IsPromotionSquare(new BoardLocation(square.RowIdx, square.ColIdx), piece.ColourType));
 
     private static int CountKings(TestGame game, ColourType colour)
         => game.Board.Count(square => square.Piece is { } piece && piece.IsKing() && piece.IsColour(colour));

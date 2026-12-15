@@ -8,7 +8,6 @@ using Chess.Library.Entities;
 using Chess.Library.Evaluators;
 using Chess.Library.Movement;
 using Chess.Library.Movement.Stores;
-using Chess.Library.Pieces;
 using Chess.Library.Positions;
 using Chess.Library.Turns;
 
@@ -23,6 +22,7 @@ public class StandardChessGame
     private readonly StalemateEvaluator _stalemateEvaluator;
     private readonly CheckEvaluator _checkEvaluator;
     private readonly DrawByRepetitionEvaluator _drawByRepetitionEvaluator;
+    private readonly FiftyMoveRuleEvaluator _fiftyMoveRuleEvaluator;
     private readonly BoardStateMachine _boardStateMachine;
     private readonly TurnEngine _turnEngine;
     private readonly object _readTurnsLockObj = new();
@@ -46,6 +46,7 @@ public class StandardChessGame
         _checkmateEvaluator = new(_legalMovesStore, _checkEvaluator);
         _stalemateEvaluator = new(_legalMovesStore, _checkEvaluator);
         _drawByRepetitionEvaluator = new();
+        _fiftyMoveRuleEvaluator = new(_boardStateMachine);
         _turnEngine = new(_boardStateMachine);
     }
 
@@ -65,7 +66,6 @@ public class StandardChessGame
         }
     }
 
-    // TODO Pawn promotion
     public async IAsyncEnumerable<TurnSnapshot> Play([EnumeratorCancellation] CancellationToken ct)
     {
         _drawByRepetitionEvaluator.ProcessPosition(CurrentPositionKey());
@@ -83,7 +83,8 @@ public class StandardChessGame
             _possibleMovesStore.Refresh();
             _captureMovesStore.Refresh();
 
-            var isIrreversible = turnSnapshot.Turn.MovedPiece.IsPawn() || turnSnapshot.Turn.CapturedPiece is not null;
+            // The halfmove clock resets on a pawn move or capture, after which no earlier position can recur.
+            var isIrreversible = _boardStateMachine.State.HalfmoveClock == 0;
             _drawByRepetitionEvaluator.ProcessPosition(CurrentPositionKey(), isIrreversible);
 
             yield return turnSnapshot;
@@ -142,7 +143,8 @@ public class StandardChessGame
 
         if (_stalemateEvaluator.IsStalemate(sideToMove)
             || InsufficientMaterialEvaluator.IsDraw(Board)
-            || _drawByRepetitionEvaluator.Matches())
+            || _drawByRepetitionEvaluator.Matches()
+            || _fiftyMoveRuleEvaluator.IsDraw())
         {
             return (GameStateType.Complete, GameOutcomeType.Draw);
         }
