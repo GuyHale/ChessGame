@@ -19,6 +19,7 @@
 
     <ItemGroup>
       <ProjectReference Include="..\Chess.Library\Chess.Library.csproj" />
+      <ProjectReference Include="..\Chess.ServiceDefaults\Chess.ServiceDefaults.csproj" />
     </ItemGroup>
 
 </Project>
