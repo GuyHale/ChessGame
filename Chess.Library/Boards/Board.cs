@@ -155,7 +155,7 @@ public class Board : IEnumerable<BoardSquare>
         return GetEnumerator();
     }
     
-    private static bool IsInBounds(int rowIdx, int colIdx)
+    public static bool IsInBounds(int rowIdx, int colIdx)
     {
         var isRowInBounds = rowIdx >= 0 && rowIdx < Height;
         var isColInBounds = colIdx >= 0 && colIdx < Width;
