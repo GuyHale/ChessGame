@@ -8,7 +8,7 @@ namespace Chess.Library.Tests.Support;
 
 /// <summary>
 /// Builds a board and position state from FEN, so test positions read like chess notation.
-/// Only the first four fields are used; move clocks are ignored.
+/// The fullmove number (sixth field) is ignored.
 /// </summary>
 public static class Fen
 {
@@ -69,8 +69,9 @@ public static class Fen
         }
 
         BoardLocation? enPassant = fields.Length > 3 && fields[3] != "-" ? Square(fields[3]) : null;
+        var halfmoveClock = fields.Length > 4 ? int.Parse(fields[4]) : 0;
 
-        return (board, new PositionState(side, rights, enPassant));
+        return (board, new PositionState(side, rights, enPassant, halfmoveClock));
     }
 
     /// <summary>"e4" to a board location. Row 0 is rank 1, column 0 is the a-file.</summary>

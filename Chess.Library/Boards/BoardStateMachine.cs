@@ -1,5 +1,6 @@
 using Chess.Library.Castling;
 using Chess.Library.Entities;
+using Chess.Library.Helpers;
 using Chess.Library.Movement;
 using Chess.Library.Pieces;
 using Chess.Library.Positions;
@@ -7,8 +8,9 @@ using Chess.Library.Positions;
 namespace Chess.Library.Boards;
 
 /// <summary>
-/// Applies and undoes moves. Each move records every square it changed plus the previous
-/// <see cref="PositionState"/>, so undo is exact for castling and en passant as well as normal moves.
+/// Applies and undoes moves. It does not check that a move is legal; that is the move generators' job.
+/// Each move records every square it changed plus the previous <see cref="PositionState"/>, so undo is
+/// exact for castling, en passant and promotion as well as normal moves.
 /// </summary>
 public class BoardStateMachine
 {
@@ -29,8 +31,7 @@ public class BoardStateMachine
 
         if (!Board.IsInBounds(move.Start.RowIdx, move.Start.ColIdx)
             || !Board.IsInBounds(move.End.RowIdx, move.End.ColIdx)
-            || Get(move.Start) is not { } mover
-            || !IsWellFormed(move, mover))
+            || Get(move.Start) is not { } mover)
         {
             return false;
         }
@@ -59,11 +60,15 @@ public class BoardStateMachine
                 break;
         }
 
-        Set(move.End, mover, changes);
+        var landed = move.IsPromotion
+            ? Promote(mover, move.PromoteTo ?? throw new InvalidOperationException($"Promotion move has no piece to promote to: {move}"))
+            : mover;
+
+        Set(move.End, landed, changes);
         Set(move.Start, null, changes);
 
         _history.Push(new UndoRecord(changes, State));
-        State = NextState(State, move, mover);
+        State = NextState(State, move, mover, captured);
 
         return true;
     }
@@ -85,7 +90,10 @@ public class BoardStateMachine
         State = record.StateBefore;
     }
 
-    private static PositionState NextState(PositionState state, Move move, Piece mover)
+    private static PositionState NextState(PositionState state,
+        Move move,
+        Piece mover,
+        Piece? captured)
     {
         var rights = state.CastlingRights;
 
@@ -98,39 +106,33 @@ public class BoardStateMachine
         rights &= ~CastlingRightsExtensions.ForRookHomeSquare(move.Start);
         rights &= ~CastlingRightsExtensions.ForRookHomeSquare(move.End);
 
+        var isPawnMoveOrCapture = mover.IsPawn() || captured is not null;
+        var halfmoveClock = isPawnMoveOrCapture
+            ? 0
+            : state.HalfmoveClock + 1;
+
         BoardLocation? enPassantTarget = mover.IsPawn() && move.RowsMoved == 2
             ? new BoardLocation((move.Start.RowIdx + move.End.RowIdx) / 2, move.Start.ColIdx)
             : null;
 
-        return new PositionState(mover.ColourType.ToOpposite(), rights, enPassantTarget);
+        return new PositionState(mover.ColourType.ToOpposite(), rights, enPassantTarget, halfmoveClock);
     }
 
-    private bool IsWellFormed(Move move, Piece mover)
+    // A fresh number keeps the promoted piece distinct from any piece of the same type already on the board.
+    private Piece Promote(Piece pawn, PieceType pieceType)
     {
-        switch (move.Kind)
-        {
-            case MoveKind.EnPassant:
-                var captured = Get(EnPassantCapturedLocation(move));
-                return mover.IsPawn()
-                       && Get(move.End) is null
-                       && captured is not null
-                       && captured.IsPawn()
-                       && !captured.IsColour(mover.ColourType);
+        var numbers = _board
+            .Select(square => square.Piece)
+            .WhereNotNull()
+            .Where(piece => piece.PieceType == pieceType && piece.IsColour(pawn.ColourType))
+            .Select(piece => piece.Number)
+            .ToList();
 
-            case MoveKind.CastleKingside:
-            case MoveKind.CastleQueenside:
-                var side = CastlingSquares.Side(move.Kind);
-                var rook = Get(CastlingSquares.RookStart(mover.ColourType, side));
-                return mover.IsKing()
-                       && move.Start == CastlingSquares.KingStart(mover.ColourType)
-                       && move.End == CastlingSquares.KingEnd(mover.ColourType, side)
-                       && rook is not null
-                       && rook.IsRook()
-                       && rook.IsColour(mover.ColourType);
+        var number = numbers.Count == 0
+            ? 0
+            : numbers.Max() + 1;
 
-            default:
-                return true;
-        }
+        return new Piece(pieceType, pawn.ColourType, number);
     }
 
     // The captured pawn sits beside the capturing pawn's start square, on the destination's file.

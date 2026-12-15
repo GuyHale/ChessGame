@@ -5,7 +5,7 @@ using Chess.Library.Pieces;
 
 namespace Chess.Library.Movement;
 
-public class ActivePlayerPieces : IEnumerable<KeyValuePair<Piece, BoardLocation>>
+public class ActivePlayerPieces : IEnumerable<KeyValuePair<BoardLocation, Piece>>
 {
     public ActivePlayerPieces(Board initialisedBoard, ColourType colourType)
     {
@@ -16,18 +16,18 @@ public class ActivePlayerPieces : IEnumerable<KeyValuePair<Piece, BoardLocation>
     public ColourType ColourType { get; init; }
     private Board Board { get; init; }
 
-    private Dictionary<Piece, BoardLocation> PieceByBoardLocation
+    private Dictionary<BoardLocation, Piece> PieceByBoardLocation
     {
         get
         {
-            var pieces = new Dictionary<Piece, BoardLocation>();
+            var pieces = new Dictionary<BoardLocation, Piece>();
 
             foreach (var square in Board)
             {
                 if (square.Piece is not null
                     && square.Piece.IsColour(ColourType))
                 {
-                    pieces[square.Piece] = new BoardLocation(square.RowIdx, square.ColIdx);
+                    pieces[new BoardLocation(square.RowIdx, square.ColIdx)] = square.Piece;
                 }
             }
             
@@ -35,7 +35,7 @@ public class ActivePlayerPieces : IEnumerable<KeyValuePair<Piece, BoardLocation>
         }
     }
 
-    public IEnumerator<KeyValuePair<Piece, BoardLocation>> GetEnumerator()
+    public IEnumerator<KeyValuePair<BoardLocation, Piece>> GetEnumerator()
     {
         return PieceByBoardLocation.GetEnumerator();
     }

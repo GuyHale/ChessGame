@@ -14,10 +14,12 @@ namespace Chess.Library.Positions;
 /// The square a pawn skipped on its double step last move, if any. A pawn of
 /// <paramref name="SideToMove"/> beside the moved pawn may capture onto it this move only.
 /// </param>
+/// <param name="HalfmoveClock">Moves by either side since the last pawn move or capture, for the 50-move rule.</param>
 public readonly record struct PositionState(
     ColourType SideToMove,
     CastlingRights CastlingRights,
-    BoardLocation? EnPassantTarget)
+    BoardLocation? EnPassantTarget,
+    int HalfmoveClock = 0)
 {
     public static PositionState Initial { get; } = new(ColourType.White, CastlingRights.All, null);
 }

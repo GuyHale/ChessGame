@@ -1,6 +1,5 @@
 using Chess.Library.Boards;
 using Chess.Library.Entities;
-using Chess.Library.Pieces;
 
 namespace Chess.Library.Movement.Finders;
 
@@ -29,16 +28,17 @@ public static class KingMovementFinder
         return set;
     }
     
-    public static HashSet<BoardLocation> FindLocationsNotInCheck(PieceBoardLocation pieceBoardLocation,
+    public static HashSet<BoardLocation> FindLocationsNotInCheck(BoardLocation location,
+        ColourType colourType,
         HashSet<BoardLocation> oppositionMoves,
         Board board)
     {
         var set = new HashSet<BoardLocation>();
 
-        var curRowIdx = pieceBoardLocation.Location.RowIdx;
-        var curColIdx = pieceBoardLocation.Location.ColIdx;
+        var curRowIdx = location.RowIdx;
+        var curColIdx = location.ColIdx;
         
-        var opposingColour = pieceBoardLocation.Piece.ColourType.ToOpposite();
+        var opposingColour = colourType.ToOpposite();
 
         AddJump(curRowIdx + 1, curColIdx - 1, opposingColour, set, board, oppositionMoves);
         AddJump(curRowIdx + 1, curColIdx, opposingColour, set, board, oppositionMoves);
