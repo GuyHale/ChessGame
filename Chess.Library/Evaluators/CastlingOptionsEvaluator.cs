@@ -1,152 +1,99 @@
 using Chess.Library.Boards;
 using Chess.Library.Castling;
 using Chess.Library.Entities;
-using Chess.Library.Movement;
 using Chess.Library.Movement.Stores;
 using Chess.Library.Pieces;
 
 namespace Chess.Library.Evaluators;
 
+/// <summary>
+/// Decides which castles are available right now: the right must still be held, the king must
+/// not be in check, every square between king and rook must be empty, and the king must not
+/// pass through an attacked square. (Landing in check is ruled out by the legal-move filter.)
+/// </summary>
 public class CastlingOptionsEvaluator
 {
-    private readonly CaptureMovesStore _captureMovesStore;
     private readonly Board _board;
+    private readonly BoardStateMachine _boardStateMachine;
+    private readonly CaptureMovesStore _captureMovesStore;
     private readonly CheckEvaluator _checkEvaluator;
 
-    private const int KingSquaresMoveCount = 2;
-    
-    private const int QueensideRookStartingColIdx = 0;
-    private const int KingsideRookStartingColIdx = Board.Width - 1;
-
-    private readonly List<Piece> _movedKings = [];
-    private readonly List<Piece> _movedRooks = [];
-
     public CastlingOptionsEvaluator(Board board,
+        BoardStateMachine boardStateMachine,
         CaptureMovesStore captureMovesStore,
         CheckEvaluator checkEvaluator)
     {
-        _captureMovesStore = captureMovesStore;
         _board = board;
+        _boardStateMachine = boardStateMachine;
+        _captureMovesStore = captureMovesStore;
         _checkEvaluator = checkEvaluator;
     }
 
-    public CastleOptionType AvailableCastlingTypes(ColourType colourType)
+    public CastleOptionType AvailableCastlingTypes(ColourType colour)
     {
-        if (_checkEvaluator.IsInCheck(colourType))
+        var rights = _boardStateMachine.State.CastlingRights;
+        var canKingside = rights.Has(colour, CastleOptionType.Kingside);
+        var canQueenside = rights.Has(colour, CastleOptionType.Queenside);
+
+        if ((!canKingside && !canQueenside) || _checkEvaluator.IsInCheck(colour))
         {
             return CastleOptionType.None;
         }
-        
-        var kingHasMoved = _movedKings.Any(piece => piece.IsColour(colourType));
 
-        if (kingHasMoved)
-        {
-            return CastleOptionType.None;
-        }
-        
-        var movedRooks = _movedRooks.Where(piece => piece.IsColour(colourType))
-            .ToList();
+        var attackedSquares = _captureMovesStore.Get(colour.ToOpposite())
+            .Select(move => move.End)
+            .ToHashSet();
 
-        if (movedRooks.Count == 2)
-        {
-            return CastleOptionType.None;
-        }
-        
-        var king = _board.FindKing(colourType); 
-        
-        var castlingType = CastleOptionType.None;
-        
-        var (kingsideRook, queensideRook) = UnmovedRooks(colourType);
+        var available = CastleOptionType.None;
 
-        if (kingsideRook is null && queensideRook is null)
+        if (canKingside && CanCastle(colour, CastleOptionType.Kingside, attackedSquares))
         {
-            return CastleOptionType.None;
+            available |= CastleOptionType.Kingside;
         }
-        
-        var moves = _captureMovesStore.Get(colourType.ToOpposite());
 
-        if (kingsideRook is not null && CanCastleRookside(king, kingsideRook, moves))
+        if (canQueenside && CanCastle(colour, CastleOptionType.Queenside, attackedSquares))
         {
-            castlingType |= CastleOptionType.Kingside;
+            available |= CastleOptionType.Queenside;
         }
-        if (queensideRook is not null && CanCastleRookside(king, queensideRook, moves))
-        {
-            castlingType |= CastleOptionType.Queenside;
-        }
-        
-        return castlingType;
+
+        return available;
     }
 
-    private (Piece? KingsideRook, Piece? QueensideRook) UnmovedRooks(ColourType colourType)
+    private bool CanCastle(ColourType colour, CastleOptionType side, HashSet<BoardLocation> attackedSquares)
     {
-        Piece? unmovedKingsideRook = null, unmovedQueensideRook = null;
-        
-        var rowIdx = colourType.IsWhite() ? 0 : Board.Height - 1;
-        
-        var kingsideRook = _board.GetPiece(rowIdx, KingsideRookStartingColIdx);
+        var kingStart = CastlingSquares.KingStart(colour);
+        var kingEnd = CastlingSquares.KingEnd(colour, side);
+        var rookStart = CastlingSquares.RookStart(colour, side);
 
-        if (kingsideRook is not null && !_movedRooks.Contains(kingsideRook))
+        // Rights are only cleared by moves, so guard against boards set up without the pieces at home.
+        var king = _board.GetPiece(kingStart.RowIdx, kingStart.ColIdx);
+        var rook = _board.GetPiece(rookStart.RowIdx, rookStart.ColIdx);
+        if (king is null || !king.IsKing() || !king.IsColour(colour)
+            || rook is null || !rook.IsRook() || !rook.IsColour(colour))
         {
-            unmovedKingsideRook = kingsideRook;
+            return false;
         }
-        
-        var queensideRook = _board.GetPiece(rowIdx, QueensideRookStartingColIdx);
-        if (queensideRook is not null && !_movedRooks.Contains(queensideRook))
+
+        // Every square strictly between king and rook must be empty (includes b1/b8 queenside).
+        var step = Math.Sign(rookStart.ColIdx - kingStart.ColIdx);
+        for (var col = kingStart.ColIdx + step; col != rookStart.ColIdx; col += step)
         {
-            unmovedQueensideRook = queensideRook;
-        }
-        
-        return (unmovedKingsideRook, unmovedQueensideRook);
-    }
-
-    private bool CanCastleRookside(Piece king, Piece rook, Moves opponentMoves)
-    {
-        var kingLocation = _board.GetPieceLocation(king);
-        var rookLocation = _board.GetPieceLocation(rook);
-
-        int colIdxIncrement = rookLocation.ColIdx > kingLocation.ColIdx
-            ? 1
-            : -1;
-
-        int kingMoveCount = 0;
-
-        while (kingMoveCount < KingSquaresMoveCount)
-        {
-            var newKingLocation = kingLocation with { ColIdx = kingLocation.ColIdx + colIdxIncrement};
-
-            if (_board.IsOccupied(newKingLocation.RowIdx, newKingLocation.ColIdx))
+            if (_board.IsOccupied(kingStart.RowIdx, col))
             {
                 return false;
             }
+        }
 
-            var newKingLocationIsInCheck = opponentMoves.Any(x => x.End == newKingLocation);
-            
-            if(newKingLocationIsInCheck)
+        // The king may not cross an attacked square. Its destination is checked here too;
+        // the legal-move filter would also catch that.
+        for (var col = kingStart.ColIdx + step; col != kingEnd.ColIdx + step; col += step)
+        {
+            if (attackedSquares.Contains(kingStart with { ColIdx = col }))
             {
                 return false;
             }
-            
-            kingLocation = newKingLocation;
-            kingMoveCount++;
         }
-        
+
         return true;
-    }
-
-    public void ProcessMove(Move move)
-    {
-        var piece = _board.GetPiece(move.End.RowIdx, move.End.ColIdx);
-        if (piece is null)
-        {
-            throw new InvalidOperationException("Piece is not found");
-        }
-        if (piece.IsKing())
-        {
-            _movedKings.Add(piece);
-        }
-        else if (piece.IsRook())
-        {
-            _movedRooks.Add(piece);
-        }
     }
 }
