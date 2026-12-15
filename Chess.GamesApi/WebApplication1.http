@@ -1,6 +1,37 @@
-@WebApplication1_HostAddress = http://localhost:5154
+@GamesApi_HostAddress = http://localhost:5154
 
-GET {{WebApplication1_HostAddress}}/weatherforecast/
-Accept: application/json
+### Create a two-player game (mode 1) or a random game (mode 0)
+POST {{GamesApi_HostAddress}}/api/games
+Content-Type: application/json
 
-###
+{ "mode": 1 }
+
+### Paste the gameId from the response here
+@gameId = 00000000-0000-0000-0000-000000000000
+
+### Current position, side to move and legal moves
+GET {{GamesApi_HostAddress}}/api/games/{{gameId}}
+
+### Every event so far, then live until the game ends
+GET {{GamesApi_HostAddress}}/api/games/{{gameId}}/events
+
+### Play e2-e4 (rowIdx 0 is rank 1, colIdx 0 is the a-file)
+POST {{GamesApi_HostAddress}}/api/games/{{gameId}}/moves
+Content-Type: application/json
+
+{ "start": { "rowIdx": 1, "colIdx": 4 }, "end": { "rowIdx": 3, "colIdx": 4 } }
+
+### The side to move offers a draw (colour: 1 = White, 2 = Black)
+POST {{GamesApi_HostAddress}}/api/games/{{gameId}}/draw-offer
+Content-Type: application/json
+
+{ "colour": 1 }
+
+### Accept (or decline) the draw offer
+POST {{GamesApi_HostAddress}}/api/games/{{gameId}}/draw-offer/accept
+
+### White resigns
+POST {{GamesApi_HostAddress}}/api/games/{{gameId}}/resign
+Content-Type: application/json
+
+{ "colour": 1 }

@@ -1,6 +1,6 @@
 using System.Runtime.CompilerServices;
-using System.Text.Json;
 using Chess.GamesApi.Entities;
+using Chess.GamesApi.Games.Players;
 using Chess.Library.Boards;
 using Chess.Library.Castling;
 using Chess.Library.EnPassant;
@@ -15,22 +15,28 @@ namespace Chess.GamesApi.Games.Standard;
 
 public class StandardChessGame
 {
+    private readonly IPlayer _whitePlayer;
+    private readonly IPlayer _blackPlayer;
     private readonly PossibleMovesStore _possibleMovesStore;
     private readonly CaptureMovesStore _captureMovesStore;
     private readonly LegalMovesStore _legalMovesStore;
-    private readonly CheckmateEvaluator _checkmateEvaluator;
-    private readonly StalemateEvaluator _stalemateEvaluator;
     private readonly CheckEvaluator _checkEvaluator;
     private readonly DrawByRepetitionEvaluator _drawByRepetitionEvaluator;
     private readonly FiftyMoveRuleEvaluator _fiftyMoveRuleEvaluator;
     private readonly BoardStateMachine _boardStateMachine;
     private readonly TurnEngine _turnEngine;
-    private readonly object _readTurnsLockObj = new();
+    private readonly CancellationTokenSource _endedExternally = new();
+    private readonly object _outcomeLock = new();
 
-    public StandardChessGame()
+    private GameOutcome? _outcome;
+    private GameView _currentView;
+
+    public StandardChessGame(IPlayer whitePlayer, IPlayer blackPlayer)
     {
-        White = new("Bod", ColourType.White);
-        Black = new("Wood", ColourType.Black);
+        _whitePlayer = whitePlayer;
+        _blackPlayer = blackPlayer;
+        White = new(whitePlayer.Name, ColourType.White);
+        Black = new(blackPlayer.Name, ColourType.Black);
         Board = new(true);
         StandardChessGameBoardInitialiser.Initialise(Board);
 
@@ -43,113 +49,144 @@ public class StandardChessGame
         var enPassantEvaluator = new EnPassantEvaluator(Board, _boardStateMachine);
         _legalMovesStore = new(_boardStateMachine, _possibleMovesStore, _captureMovesStore, _checkEvaluator,
             castleMoveGenerator, enPassantEvaluator);
-        _checkmateEvaluator = new(_legalMovesStore, _checkEvaluator);
-        _stalemateEvaluator = new(_legalMovesStore, _checkEvaluator);
         _drawByRepetitionEvaluator = new();
         _fiftyMoveRuleEvaluator = new(_boardStateMachine);
         _turnEngine = new(_boardStateMachine);
+
+        _currentView = BuildView(0, isIrreversible: false);
     }
 
-    public Board Board { get; private set; }
-    public Player White { get; init; }
-    public Player Black { get; init; }
-    private readonly List<TurnSnapshot> _turns = [];
+    private Board Board { get; }
+    public Player White { get; }
+    public Player Black { get; }
 
-    public List<TurnSnapshot> Turns
+    public GameView CurrentView
     {
         get
         {
-            lock (_readTurnsLockObj)
+            lock (_outcomeLock)
             {
-                return _turns.ToList();
+                return _currentView;
             }
         }
     }
 
-    public async IAsyncEnumerable<TurnSnapshot> Play([EnumeratorCancellation] CancellationToken ct)
+    public GameOutcome? Outcome
     {
-        _drawByRepetitionEvaluator.ProcessPosition(CurrentPositionKey());
-
-        while (IsInProgress() && !ct.IsCancellationRequested)
+        get
         {
-            var colourToPlay = _boardStateMachine.State.SideToMove;
-            var playing = Playing(colourToPlay);
+            lock (_outcomeLock)
+            {
+                return _outcome;
+            }
+        }
+    }
 
-            // Castles and en passant captures are ordinary entries in the legal move list.
-            var moves = _legalMovesStore.Get(colourToPlay).ToList();
-            var move = moves[Random.Shared.Next(moves.Count)];
-            var turnSnapshot = _turnEngine.Execute(playing, Board, move);
+    public async IAsyncEnumerable<PlayedTurn> Play([EnumeratorCancellation] CancellationToken ct)
+    {
+        using var stopping = CancellationTokenSource.CreateLinkedTokenSource(ct, _endedExternally.Token);
+
+        while (Outcome is null && !stopping.IsCancellationRequested)
+        {
+            var view = CurrentView;
+            var player = view.SideToMove.IsWhite() ? _whitePlayer : _blackPlayer;
+
+            Move move;
+            try
+            {
+                move = await player.ChooseMoveAsync(view, stopping.Token);
+            }
+            catch (OperationCanceledException) when (stopping.IsCancellationRequested)
+            {
+                break;
+            }
+
+            // Only moves from the legal list are played; anything else is ignored and the player asked again.
+            if (!view.LegalMoves.Contains(move))
+            {
+                continue;
+            }
+
+            var turnSnapshot = _turnEngine.Execute(Playing(view.SideToMove), Board, move);
 
             _possibleMovesStore.Refresh();
             _captureMovesStore.Refresh();
 
             // The halfmove clock resets on a pawn move or capture, after which no earlier position can recur.
             var isIrreversible = _boardStateMachine.State.HalfmoveClock == 0;
-            _drawByRepetitionEvaluator.ProcessPosition(CurrentPositionKey(), isIrreversible);
+            var nextView = BuildView(view.Ply + 1, isIrreversible);
 
-            yield return turnSnapshot;
-
-            lock (_readTurnsLockObj)
-            {
-                _turns.Add(turnSnapshot);
-                Console.WriteLine("Turn number {0}, Player: {1}, Details {2}", _turns.Count, playing, JsonSerializer.Serialize(turnSnapshot.Turn.Move));
-            }
-
-            if (turnSnapshot.Turn.CapturedPiece is not null)
-            {
-                Console.WriteLine("Player: {0}, Captured {1}", playing, turnSnapshot.Turn.CapturedPiece);
-            }
-
-            var opponent = _boardStateMachine.State.SideToMove;
-            if (_checkEvaluator.IsInCheck(opponent))
-            {
-                Console.WriteLine("Player: {0}, is in check", Playing(opponent));
-            }
-
-            await Task.Delay(50, ct);
+            yield return new PlayedTurn(turnSnapshot,
+                nextView.IsCheck,
+                nextView.Outcome?.Reason is GameEndReason.Checkmate);
         }
 
-        if (ct.IsCancellationRequested)
-        {
-            throw new OperationCanceledException();
-        }
-
-        var gameProgression = GameProgression();
-        Console.WriteLine("Conclusion: {0}", gameProgression.OutcomeType);
+        ct.ThrowIfCancellationRequested();
     }
 
-    private PositionKey CurrentPositionKey()
+    // Ends the game from outside the loop, e.g. by resignation or agreement. Any move being awaited is cancelled.
+    public bool TryEnd(GameOutcome outcome)
+    {
+        lock (_outcomeLock)
+        {
+            if (_outcome is not null)
+            {
+                return false;
+            }
+
+            _outcome = outcome;
+            _currentView = _currentView with { Outcome = outcome };
+        }
+
+        _endedExternally.Cancel();
+        return true;
+    }
+
+    // Generates the legal moves once and derives everything else from them.
+    private GameView BuildView(int ply, bool isIrreversible)
     {
         var state = _boardStateMachine.State;
-        var enPassantCapturePossible = state.EnPassantTarget is not null
-            && _legalMovesStore.Get(state.SideToMove).Any(move => move.Kind is MoveKind.EnPassant);
+        var legalMoves = _legalMovesStore.Get(state.SideToMove).ToList();
+        var isCheck = _checkEvaluator.IsInCheck(state.SideToMove);
 
-        return PositionKey.From(Board, state, enPassantCapturePossible);
+        var enPassantCapturePossible = legalMoves.Any(move => move.Kind is MoveKind.EnPassant);
+        _drawByRepetitionEvaluator.ProcessPosition(PositionKey.From(Board, state, enPassantCapturePossible), isIrreversible);
+
+        var evaluatedOutcome = EvaluateOutcome(state.SideToMove, legalMoves.Count == 0, isCheck);
+
+        lock (_outcomeLock)
+        {
+            _outcome ??= evaluatedOutcome;
+            _currentView = new GameView(ply, state.SideToMove, new BoardSnapshot(Board), legalMoves, isCheck, _outcome);
+            return _currentView;
+        }
     }
 
-    private bool IsInProgress()
+    private GameOutcome? EvaluateOutcome(ColourType sideToMove, bool hasNoLegalMoves, bool isInCheck)
     {
-        return GameProgression().StateType is GameStateType.InProgress;
-    }
-
-    private (GameStateType StateType, GameOutcomeType OutcomeType) GameProgression()
-    {
-        var sideToMove = _boardStateMachine.State.SideToMove;
-
-        if (_checkmateEvaluator.IsCheckmate(sideToMove))
+        if (hasNoLegalMoves)
         {
-            return (GameStateType.Complete, sideToMove.IsWhite() ? GameOutcomeType.BlackWin : GameOutcomeType.WhiteWin);
+            return isInCheck
+                ? new GameOutcome(sideToMove.IsWhite() ? GameOutcomeType.BlackWin : GameOutcomeType.WhiteWin, GameEndReason.Checkmate)
+                : new GameOutcome(GameOutcomeType.Draw, GameEndReason.Stalemate);
         }
 
-        if (_stalemateEvaluator.IsStalemate(sideToMove)
-            || InsufficientMaterialEvaluator.IsDraw(Board)
-            || _drawByRepetitionEvaluator.Matches()
-            || _fiftyMoveRuleEvaluator.IsDraw())
+        if (InsufficientMaterialEvaluator.IsDraw(Board))
         {
-            return (GameStateType.Complete, GameOutcomeType.Draw);
+            return new GameOutcome(GameOutcomeType.Draw, GameEndReason.InsufficientMaterial);
         }
 
-        return (GameStateType.InProgress, GameOutcomeType.None);
+        if (_drawByRepetitionEvaluator.Matches())
+        {
+            return new GameOutcome(GameOutcomeType.Draw, GameEndReason.Repetition);
+        }
+
+        if (_fiftyMoveRuleEvaluator.IsDraw())
+        {
+            return new GameOutcome(GameOutcomeType.Draw, GameEndReason.FiftyMoveRule);
+        }
+
+        return null;
     }
 
     private Player Playing(ColourType colourType)

@@ -1,17 +1,19 @@
 @using Chess.Web.Model
 @*
-    The board is two layers: a static 8x8 grid of squares (colours, highlights, coordinates)
+    The board is two layers: a static 8x8 grid of squares (colours, highlights, coordinates, clicks)
     and a layer of absolutely positioned pieces. Pieces are keyed by identity, so when the
     frame changes Blazor keeps the same element and the CSS transition slides it.
+    When LegalMoves is set the board is interactive: click a piece, then one of its target squares.
 *@
-<div class="board" style="--move-ms:@(AnimationMs)ms">
+<div class="board @(IsInteractive ? "interactive" : "")" style="--move-ms:@(AnimationMs)ms">
     <div class="squares">
         @for (var row = 0; row < 8; row++)
         {
             for (var col = 0; col < 8; col++)
             {
                 var square = ToSquare(row, col);
-                <div class="square @(square.IsDark ? "dark" : "light") @HighlightClass(square)">
+                <div class="square @(square.IsDark ? "dark" : "light") @HighlightClass(square)"
+                     @onclick="() => OnSquareClicked(square)">
                     @if (col == 0)
                     {
                         <span class="coord rank">@(square.Rank + 1)</span>
@@ -45,6 +47,24 @@
             }
         </div>
     }
+
+    @if (_promotionChoices is { Count: > 0 } choices)
+    {
+        <div class="promotion" role="dialog" aria-label="Choose a piece to promote to">
+            <div class="promotion-card">
+                <span class="promotion-title">Promote to</span>
+                <div class="promotion-pieces">
+                    @foreach (var choice in choices)
+                    {
+                        <button class="promotion-piece" title="@choice.PromoteTo" @onclick="() => ChooseAsync(choice)">
+                            <PieceView Piece="new PieceInfo(choice.PromoteTo!.Value, MoverColour)" />
+                        </button>
+                    }
+                </div>
+                <button class="promotion-cancel" @onclick="ClearSelection">Cancel</button>
+            </div>
+        </div>
+    }
 </div>
 
 @code {
@@ -54,6 +74,71 @@
     [Parameter] public bool Flipped { get; set; }
 
     [Parameter] public int AnimationMs { get; set; } = 250;
+
+    /// <summary>Moves the user may play from the shown position. Null makes the board read-only.</summary>
+    [Parameter] public IReadOnlyList<MoveOption>? LegalMoves { get; set; }
+
+    [Parameter] public EventCallback<MoveOption> OnMove { get; set; }
+
+    private Square? _selected;
+    private List<MoveOption>? _promotionChoices;
+    private int? _lastPly;
+
+    private bool IsInteractive => LegalMoves is { Count: > 0 };
+
+    private PieceColour MoverColour => _selected is { } from && Frame?.Pieces.FirstOrDefault(p => p.Square == from) is { } piece
+        ? piece.Piece.Colour
+        : PieceColour.White;
+
+    protected override void OnParametersSet()
+    {
+        // A new position, or the board becoming read-only, clears any half-made move.
+        if (Frame?.Ply != _lastPly || !IsInteractive)
+        {
+            _lastPly = Frame?.Ply;
+            ClearSelection();
+        }
+    }
+
+    private async Task OnSquareClicked(Square square)
+    {
+        if (!IsInteractive || _promotionChoices is not null)
+        {
+            return;
+        }
+
+        if (_selected is { } from)
+        {
+            var options = LegalMoves!.Where(m => m.From == from && m.To == square).ToList();
+
+            if (options.Count == 1)
+            {
+                await ChooseAsync(options[0]);
+                return;
+            }
+
+            if (options.Count > 1)
+            {
+                _promotionChoices = options;
+                return;
+            }
+        }
+
+        // Selecting (or switching to) another piece that can move; clicking anywhere else deselects.
+        _selected = LegalMoves!.Any(m => m.From == square) && _selected != square ? square : null;
+    }
+
+    private async Task ChooseAsync(MoveOption move)
+    {
+        ClearSelection();
+        await OnMove.InvokeAsync(move);
+    }
+
+    private void ClearSelection()
+    {
+        _selected = null;
+        _promotionChoices = null;
+    }
 
     private Square ToSquare(int row, int col)
         => Flipped ? new Square(7 - col, row) : new Square(col, 7 - row);
@@ -67,10 +152,33 @@
 
     private string HighlightClass(Square square)
     {
-        if (Frame is null) return "";
         var classes = "";
-        if (Frame.Move is { } move && (move.From == square || move.To == square)) classes += " last-move";
-        if (Frame.CheckedKing == square) classes += " in-check";
+
+        if (Frame is not null)
+        {
+            if (Frame.Move is { } move && (move.From == square || move.To == square)) classes += " last-move";
+            if (Frame.CheckedKing == square) classes += " in-check";
+        }
+
+        if (!IsInteractive)
+        {
+            return classes;
+        }
+
+        if (_selected == square)
+        {
+            classes += " selected";
+        }
+        else if (_selected is { } from && LegalMoves!.Any(m => m.From == from && m.To == square))
+        {
+            var occupied = Frame?.Pieces.Any(p => p.Square == square) == true;
+            classes += occupied ? " target capture" : " target";
+        }
+        else if (LegalMoves!.Any(m => m.From == square))
+        {
+            classes += " movable";
+        }
+
         return classes;
     }
 }

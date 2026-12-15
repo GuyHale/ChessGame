@@ -60,7 +60,11 @@ public sealed class Position
 
     public Position(PieceInfo?[] squares)
     {
-        if (squares.Length != 64) throw new ArgumentException("A position needs 64 squares.", nameof(squares));
+        if (squares.Length != 64)
+        {
+            throw new ArgumentException("A position needs 64 squares.", nameof(squares));
+        }
+
         _squares = squares;
     }
 
@@ -70,7 +74,10 @@ public sealed class Position
     {
         for (var i = 0; i < 64; i++)
         {
-            if (_squares[i] is { } piece) yield return (Square.FromIndex(i), piece);
+            if (_squares[i] is { } piece)
+            {
+                yield return (Square.FromIndex(i), piece);
+            }
         }
     }
 
@@ -142,3 +149,19 @@ public sealed record MoveInfo(
     PieceInfo? Captured,
     bool IsCheck,
     bool IsCheckmate = false);
+
+public enum GameMode { Random, Manual }
+
+/// <summary>A legal move offered by the API. Promotions come as one option per piece.</summary>
+public sealed record MoveOption(Square From, Square To, PieceKind? PromoteTo);
+
+/// <summary>The API's view of a game between moves.</summary>
+public sealed record GameStateInfo(
+    Guid GameId,
+    GameMode Mode,
+    int Ply,
+    PieceColour SideToMove,
+    IReadOnlyList<MoveOption> LegalMoves,
+    bool IsCheck,
+    bool IsOver,
+    PieceColour? DrawOfferedBy);

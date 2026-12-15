@@ -1,0 +1,9 @@
+@page "/games/{GameId:guid}"
+
+<PageTitle>Chess · Game</PageTitle>
+
+<GameViewer GameId="GameId" />
+
+@code {
+    [Parameter] public Guid GameId { get; set; }
+}

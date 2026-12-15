@@ -1,11 +1,55 @@
-﻿@page "/"
-@using Chess.Web.Components.Game
+@page "/"
+@using Chess.Web.Model
+@using Chess.Web.Streaming
+@inject GamesApiClient GamesApi
+@inject NavigationManager Navigation
+@inject ILogger<Home> Logger
 
-<PageTitle>Chess · Live game</PageTitle>
+<PageTitle>Chess</PageTitle>
 
 <header class="page-header">
-    <h1>Live game</h1>
-    <p>A randomised game streamed move by move from GamesApi. Use ← → to step, Space to pause, F to flip.</p>
+    <h1>Chess</h1>
+    <p>Start a game.</p>
 </header>
 
-<GameViewer />
+<div class="modes">
+    <button class="mode" disabled="@_creating" @onclick="() => StartAsync(GameMode.Manual)">
+        <span class="mode-icon" aria-hidden="true">♚♔</span>
+        <span class="mode-title">Two players</span>
+        <span class="mode-text">Take turns on this screen. Click a piece, then the square to move it to.</span>
+    </button>
+
+    <button class="mode" disabled="@_creating" @onclick="() => StartAsync(GameMode.Random)">
+        <span class="mode-icon" aria-hidden="true">⚄</span>
+        <span class="mode-title">Random game</span>
+        <span class="mode-text">Watch two random players, move by move, with playback controls.</span>
+    </button>
+</div>
+
+@if (_error is not null)
+{
+    <p class="error">@_error</p>
+}
+
+@code {
+    private bool _creating;
+    private string? _error;
+
+    private async Task StartAsync(GameMode mode)
+    {
+        _creating = true;
+        _error = null;
+
+        try
+        {
+            var gameId = await GamesApi.CreateGameAsync(mode);
+            Navigation.NavigateTo($"/games/{gameId}");
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Could not create a {Mode} game at {Endpoint}", mode, GamesApi.Endpoint);
+            _error = $"Could not start a game: {ex.Message}";
+            _creating = false;
+        }
+    }
+}

@@ -14,12 +14,12 @@ public static class InsufficientMaterialEvaluator
 
         foreach (var square in board)
         {
-            if (!square.IsOccupied() || square.Piece!.IsKing())
+            if (square.Piece is not { } piece || piece.IsKing())
             {
                 continue;
             }
 
-            if (square.Piece.IsPawn() || square.Piece.IsRook() || square.Piece.IsQueen())
+            if (piece.IsPawn() || piece.IsRook() || piece.IsQueen())
             {
                 return false;
             }
