@@ -1,17 +1,18 @@
 using Chess.Library.Entities;
 using Chess.Library.Movement;
+using Chess.Library.Movement.Stores;
 
 namespace Chess.Library.Evaluators;
 
 public class CheckmateEvaluator
 {
-    private readonly LegalMovesStore _legalMovesesStore;
+    private readonly CaptureMovesStore _captureMovesStore;
     private readonly CheckEvaluator _checkEvaluator;
     
-    public CheckmateEvaluator(LegalMovesStore legalMovesesStore,
+    public CheckmateEvaluator(CaptureMovesStore captureMovesStore,
         CheckEvaluator checkEvaluator)
     {
-        _legalMovesesStore = legalMovesesStore;
+        _captureMovesStore = captureMovesStore;
         _checkEvaluator = checkEvaluator;
     }
     
@@ -22,6 +23,6 @@ public class CheckmateEvaluator
             return false;
         }
         
-        return !_legalMovesesStore.Get(colour).Any();
+        return !_captureMovesStore.Get(colour).Any();
     }
 }

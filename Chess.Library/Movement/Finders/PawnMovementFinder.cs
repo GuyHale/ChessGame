@@ -5,6 +5,25 @@ namespace Chess.Library.Movement.Finders;
 
 public static class PawnMovementFinder
 {
+    public static HashSet<BoardLocation> FindCaptures(BoardLocation location,
+        ColourType colour,
+        Board board)
+    {
+        var nextRowIdx = location.RowIdx + (colour.IsWhite() ? 1 : -1);
+        var locations = new HashSet<BoardLocation>();
+
+        if (board.TryGetSquare(nextRowIdx, location.ColIdx + 1, out var square))
+        {
+            locations.Add(new BoardLocation(square.RowIdx, square.ColIdx));
+        }
+        if (board.TryGetSquare(nextRowIdx, location.ColIdx - 1, out square))
+        {
+            locations.Add(new BoardLocation(square.RowIdx, square.ColIdx));
+        }
+        
+        return locations;
+    }
+    
     public static HashSet<BoardLocation> Find(BoardLocation location,
         ColourType colourType,
         Board board)

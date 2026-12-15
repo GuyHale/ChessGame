@@ -1,24 +1,25 @@
 using Chess.Library.Boards;
 using Chess.Library.Entities;
-using Chess.Library.Movement;
+using Chess.Library.Movement.Stores;
 
 namespace Chess.Library.Evaluators;
 
-public record CheckEvaluator
+public class CheckEvaluator
 {
-    private readonly PossibleMovesStore _possibleMovesStore;
+    private readonly CaptureMovesStore _captureMovesStore;
 
-    public CheckEvaluator(PossibleMovesStore possibleMovesStore)
+    public CheckEvaluator(CaptureMovesStore captureMovesStore)
     {
-        _possibleMovesStore = possibleMovesStore;
+        _captureMovesStore = captureMovesStore;
     }
 
     public bool IsInCheck(ColourType colour)
     {
-        var kingPieceLocation = KingFinder.Find(_possibleMovesStore.Board, colour);
-
-        var possibleMoves = _possibleMovesStore.Get(colour.ToOpposite());
+        var kingPieceSquare = _captureMovesStore.Board.FindKingSquare(colour);
+        var kingPieceLocation = new BoardLocation(kingPieceSquare.RowIdx, kingPieceSquare.ColIdx);
         
-        return possibleMoves.Any(move => move.End == kingPieceLocation);
+        var opponentCaptureMoves = _captureMovesStore.Get(colour.ToOpposite());
+        
+        return opponentCaptureMoves.Any(move => move.End == kingPieceLocation);
     }
 }

@@ -2,15 +2,16 @@ using Chess.Library.Boards;
 using Chess.Library.Entities;
 using Chess.Library.Movement.Finders;
 using Chess.Library.Pieces;
+using Chess.Library.Turns;
 
-namespace Chess.Library.Movement;
+namespace Chess.Library.Movement.Stores;
 
-public record PossibleMovesStore
+public class CaptureMovesStore : IEndOfTurnAction
 {
     private readonly Dictionary<ColourType, Moves> _movesByColour = [];
     public Board Board { get; private set; }
 
-    public PossibleMovesStore(Board board)
+    public CaptureMovesStore(Board board)
     {
         Board = board;
         
@@ -21,8 +22,8 @@ public record PossibleMovesStore
     {
         _movesByColour.Clear();
 
-        RefreshColoursPossibleMoves(ColourType.White);
-        RefreshColoursPossibleMoves(ColourType.Black);
+        RefreshColoursCaptureMoves(ColourType.White);
+        RefreshColoursCaptureMoves(ColourType.Black);
     }
 
     public Moves Get(ColourType colour)
@@ -31,7 +32,7 @@ public record PossibleMovesStore
         return new Moves(possibleMoves ?? []);
     }
 
-    private void RefreshColoursPossibleMoves(ColourType colour)
+    private void RefreshColoursCaptureMoves(ColourType colour)
     {
         var activePieces = new ActivePlayerPieces(Board, colour);
 
@@ -44,7 +45,7 @@ public record PossibleMovesStore
             
             var possiblePieceMoves = activePiece.Key.PieceType switch
             {
-                PieceType.Pawn => PawnMovementFinder.Find(location, activePiece.Key.ColourType, Board),
+                PieceType.Pawn => PawnMovementFinder.FindCaptures(location, activePiece.Key.ColourType, Board),
                 PieceType.Knight => KnightMovementFinder.Find(location, activePiece.Key.ColourType, Board),
                 PieceType.Bishop => BishopMovementFinder.Find(location, activePiece.Key.ColourType, Board),
                 PieceType.Rook => RookMovementFinder.Find(location, activePiece.Key.ColourType, Board),
@@ -69,5 +70,10 @@ public record PossibleMovesStore
         }
         
         return moves;
+    }
+
+    public void Act()
+    {
+        Refresh();
     }
 }

@@ -1,6 +1,7 @@
 using Chess.Library.Boards;
 using Chess.Library.Entities;
 using Chess.Library.Movement;
+using Chess.Library.Movement.Stores;
 
 namespace Chess.Library.Turns;
 

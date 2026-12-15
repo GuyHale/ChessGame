@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Diagnostics.CodeAnalysis;
 using Chess.Library.Entities;
+using Chess.Library.Helpers;
 using Chess.Library.Movement;
 using Chess.Library.Pieces;
 
@@ -40,6 +41,8 @@ public class Board : IEnumerable<BoardSquare>
                && !square.IsOccupied();
     }
 
+    public bool IsOccupied(int rowIdx, int colIdx) => Squares[rowIdx][colIdx].IsOccupied();
+
     public bool TryMovePiece(Move move, [MaybeNullWhen(false)] out Piece? captured)
     {
         captured = null;
@@ -62,6 +65,54 @@ public class Board : IEnumerable<BoardSquare>
     }
     
     public Piece? GetPiece(int rowIdx, int colIdx) => Squares[rowIdx][colIdx].Piece;
+
+    public List<Piece> FindPieces(PieceType pieceType)
+    {
+        var pieces = Squares.SelectMany(x => x.Select(y => y.Piece));
+        return pieces
+            .Where(x => x is not null && x.PieceType == pieceType)
+            .WhereNotNull()
+            .ToList();
+    }
+    
+    public Piece FindKing(ColourType colourType)
+    {
+        var king = FindKingSquare(colourType).Piece;
+
+        if (king is null)
+        {
+            throw new InvalidOperationException("King was not found");
+        }
+        
+        return king;
+    }
+    
+    public BoardSquare FindKingSquare(ColourType colourType)
+    {
+        var squares = Squares.SelectMany(x => x);
+        var kingLocation = squares.FirstOrDefault(x => x.Piece is not null && x.Piece.IsKing());
+
+        if (kingLocation is null)
+        {
+            throw new InvalidOperationException("King was not found");
+        }
+        
+        return kingLocation;
+    }
+
+    public BoardLocation GetPieceLocation(Piece piece)
+    {
+        var boardSquare = Squares
+            .SelectMany(x => x)
+            .FirstOrDefault(x => x.Piece == piece);
+
+        if (boardSquare is null)
+        {
+            throw new InvalidOperationException("Piece was not found");
+        }
+        
+        return new BoardLocation(boardSquare.RowIdx, boardSquare.ColIdx);
+    }
 
     private bool HasPiece(int row, int col, [MaybeNullWhen(false)] out Piece? piece)
     {

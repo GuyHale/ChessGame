@@ -2,19 +2,22 @@ using Chess.Library.Boards;
 using Chess.Library.Entities;
 using Chess.Library.Evaluators;
 
-namespace Chess.Library.Movement;
+namespace Chess.Library.Movement.Stores;
 
 public class LegalMovesStore
 {
     private readonly PossibleMovesStore _possibleMovesStore;
+    private readonly CaptureMovesStore _captureMovesStore;
     private readonly CheckEvaluator _checkEvaluator;
     private readonly BoardStateMachine _boardStateMachine;
 
     public LegalMovesStore(BoardStateMachine boardStateMachine,
         PossibleMovesStore possibleMovesStore,
+        CaptureMovesStore captureMovesStore,
         CheckEvaluator checkEvaluator)
     {
         _possibleMovesStore = possibleMovesStore;
+        _captureMovesStore = captureMovesStore;
         _checkEvaluator = checkEvaluator;
         _boardStateMachine = boardStateMachine;
     }
@@ -44,13 +47,13 @@ public class LegalMovesStore
         try
         {
             // CheckEvaluator reads the store's cached moves, so they must reflect the trial position.
-            _possibleMovesStore.Refresh();
+            _captureMovesStore.Refresh();
             return !_checkEvaluator.IsInCheck(colour);
         }
         finally
         {
             _boardStateMachine.Undo();
-            _possibleMovesStore.Refresh();
+            _captureMovesStore.Refresh();
         }
     }
 }

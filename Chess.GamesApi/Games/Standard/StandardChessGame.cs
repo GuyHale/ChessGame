@@ -1,9 +1,12 @@
 using System.Runtime.CompilerServices;
+using System.Text.Json;
 using Chess.GamesApi.Entities;
 using Chess.Library.Boards;
+using Chess.Library.Castling;
 using Chess.Library.Entities;
 using Chess.Library.Evaluators;
 using Chess.Library.Movement;
+using Chess.Library.Movement.Stores;
 using Chess.Library.Turns;
 
 namespace Chess.GamesApi.Games.Standard;
@@ -11,12 +14,15 @@ namespace Chess.GamesApi.Games.Standard;
 public class StandardChessGame
 {
     private readonly PossibleMovesStore _possibleMovesStore;
+    private readonly CaptureMovesStore _captureMovesStore;
     private readonly LegalMovesStore _legalMovesStore;
     private readonly CheckmateEvaluator _checkmateEvaluator;
     private StalemateEvaluator _stalemateEvaluator;
     private readonly CheckEvaluator _checkEvaluator;
     private readonly BoardStateMachine _boardStateMachine;
     private readonly TurnEngine _turnEngine;
+    private readonly CastleMoveGenerator  _castleMoveGenerator;
+    private readonly CastlingOptionsEvaluator _castlingOptionsEvaluator;
 
     private readonly object _readTurnsLockObj = new();
     
@@ -30,12 +36,14 @@ public class StandardChessGame
         
         _boardStateMachine = new(Board);
         _possibleMovesStore = new PossibleMovesStore(Board);
-        
-        _checkEvaluator = new(_possibleMovesStore);
-        _legalMovesStore = new(_boardStateMachine, _possibleMovesStore, _checkEvaluator);
-        _checkmateEvaluator = new(_legalMovesStore, _checkEvaluator);
+        _captureMovesStore = new CaptureMovesStore(Board);
+        _checkEvaluator = new(_captureMovesStore);
+        _legalMovesStore = new(_boardStateMachine, _possibleMovesStore, _captureMovesStore, _checkEvaluator);
+        _checkmateEvaluator = new(_captureMovesStore, _checkEvaluator);
         _stalemateEvaluator = new(_legalMovesStore, _checkEvaluator);
         _turnEngine = new(_boardStateMachine, _possibleMovesStore);
+        _castlingOptionsEvaluator = new(Board, _captureMovesStore, _checkEvaluator);
+        _castleMoveGenerator = new(_boardStateMachine, Board, _castlingOptionsEvaluator);
     }
     
     public Board Board { get; private set; }
@@ -57,7 +65,6 @@ public class StandardChessGame
 
     // TODO Draws by repetition
     // TODO Prawn promotion
-    // TODO Castling as a possible move
     public async IAsyncEnumerable<TurnSnapshot> Play([EnumeratorCancellation] CancellationToken ct)
     {
         var colourToPlay = ColourType.White;
@@ -66,17 +73,19 @@ public class StandardChessGame
         {
             var playing = Playing(colourToPlay);
             
-            var moves = _legalMovesStore.Get(colourToPlay);
-            var move = moves.ToList()[Random.Shared.Next(moves.Count() - 1)];
-
-            var turnSnapshot = _turnEngine.Execute(playing, Board, move);
+            var castleMoves = _castleMoveGenerator.Generate(colourToPlay);
+            var shouldCastle = castleMoves.Count > 0 && Random.Shared.Next(0, 2) == 0;
             
+             var turnSnapshot = shouldCastle 
+                 ? Castle(castleMoves, playing)
+                 : Move(colourToPlay, playing);
+             
             yield return turnSnapshot;
             
             lock (_readTurnsLockObj)
             {
                 _turns.Add(turnSnapshot);
-                Console.WriteLine("Turn number {0}, Player: {1}, Details {2}", _turns.Count, playing, move);
+                Console.WriteLine("Turn number {0}, Player: {1}, Details {2}", _turns.Count, playing, JsonSerializer.Serialize(turnSnapshot.Turn.Move));
             }
             
             if (turnSnapshot.Turn.CapturedPiece is not null)
@@ -101,6 +110,26 @@ public class StandardChessGame
         
         var gameProgression = GameProgression();
         Console.WriteLine("Conclusion: {0}", gameProgression.OutcomeType);
+    }
+
+    private TurnSnapshot Castle(List<CastleMove> castleMoves, 
+        Player playing)
+    {
+        var castleMove = castleMoves[Random.Shared.Next(0, castleMoves.Count)];
+        
+        _ = _turnEngine.Execute(playing, Board, castleMove.King);
+        var turnSnapshot = _turnEngine.Execute(playing, Board, castleMove.Rook);
+        
+        return turnSnapshot;
+    }
+    
+    private TurnSnapshot Move(ColourType colourToPlay,
+        Player playing)
+    {
+        var moves = _legalMovesStore.Get(colourToPlay);
+        var move = moves.ToList()[Random.Shared.Next(moves.Count())];
+
+        return _turnEngine.Execute(playing, Board, move);
     }
 
     private bool IsInProgress()
