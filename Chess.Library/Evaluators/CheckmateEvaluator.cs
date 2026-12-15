@@ -6,23 +6,20 @@ namespace Chess.Library.Evaluators;
 
 public class CheckmateEvaluator
 {
-    private readonly CaptureMovesStore _captureMovesStore;
+    private readonly LegalMovesStore _legalMovesStore;
     private readonly CheckEvaluator _checkEvaluator;
-    
-    public CheckmateEvaluator(CaptureMovesStore captureMovesStore,
+
+    public CheckmateEvaluator(LegalMovesStore legalMovesStore,
         CheckEvaluator checkEvaluator)
     {
-        _captureMovesStore = captureMovesStore;
+        _legalMovesStore = legalMovesStore;
         _checkEvaluator = checkEvaluator;
     }
-    
+
     public bool IsCheckmate(ColourType colour)
     {
-        if (!_checkEvaluator.IsInCheck(colour))
-        {
-            return false;
-        }
-        
-        return !_captureMovesStore.Get(colour).Any();
+        // Legal moves first: getting them refreshes the attack cache that IsInCheck reads.
+        return !_legalMovesStore.Get(colour).Any()
+               && _checkEvaluator.IsInCheck(colour);
     }
 }

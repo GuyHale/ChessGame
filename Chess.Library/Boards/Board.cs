@@ -90,7 +90,9 @@ public class Board : IEnumerable<BoardSquare>
     public BoardSquare FindKingSquare(ColourType colourType)
     {
         var squares = Squares.SelectMany(x => x);
-        var kingLocation = squares.FirstOrDefault(x => x.Piece is not null && x.Piece.IsKing());
+        var kingLocation = squares.FirstOrDefault(x => x.Piece is not null
+                                                       && x.Piece.IsKing()
+                                                       && x.Piece.IsColour(colourType));
 
         if (kingLocation is null)
         {

@@ -22,30 +22,4 @@ public record BoardSnapshot
             }
         }
     }
-
-    public virtual bool Equals(BoardSnapshot? other)
-    {
-        if (other is null)
-        {
-            return false;
-        }
-
-        for (var i = 0; i < Board.Height; i++)
-        {
-            for (var j = 0; j < Board.Width; j++)
-            {
-                var otherSquare = other.Value.Squares[i][j];
-                var square = Value.Squares[i][j];
-
-                if (!square.Equals(otherSquare))
-                {
-                    return false;
-                }
-            }
-        }
-        
-        return true;
-    }
-    
-    public override int GetHashCode() => Value.GetHashCode();
 }

@@ -2,30 +2,34 @@ using Chess.Library.Positions;
 
 namespace Chess.Library.Evaluators;
 
+/// <summary>
+/// Counts how often each position has occurred and reports a draw once any reaches three.
+/// Call <see cref="ProcessPosition"/> with the starting position and after every move.
+/// </summary>
 public class DrawByRepetitionEvaluator
 {
-    private readonly Dictionary<Position, int> _positionsCounter = new();
-    private int _maxRepetitions = 0;
-
     private const int Threshold = 3;
-    
-    public bool Matches()
-    {
-        return _maxRepetitions >= Threshold;
-    }
 
-    public void ProcessPosition(Position position)
+    private readonly Dictionary<PositionKey, int> _positionCounts = new();
+    private int _maxRepetitions;
+
+    public bool Matches() => _maxRepetitions >= Threshold;
+
+    /// <param name="position">The position after the move.</param>
+    /// <param name="afterIrreversibleMove">
+    /// True after a pawn move or a capture. No earlier position can recur after one,
+    /// so the history is cleared to keep it small.
+    /// </param>
+    public void ProcessPosition(PositionKey position, bool afterIrreversibleMove = false)
     {
-        if (!_positionsCounter.TryGetValue(position, out var positionCounter))
+        if (afterIrreversibleMove)
         {
-            positionCounter = 1;
-            _positionsCounter.Add(position, positionCounter);
+            _positionCounts.Clear();
         }
-        else
-        {
-            _positionsCounter[position]++;
-        }
-        
-        _maxRepetitions = Math.Max(_maxRepetitions, _positionsCounter[position]);
+
+        var count = _positionCounts.GetValueOrDefault(position) + 1;
+        _positionCounts[position] = count;
+
+        _maxRepetitions = Math.Max(_maxRepetitions, count);
     }
 }
