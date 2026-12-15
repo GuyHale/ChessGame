@@ -5,11 +5,11 @@ var builder = DistributedApplication.CreateBuilder(args);
 builder.AddDockerComposeEnvironment("compose");
 
 // The game engine API. Chess.Web finds it through the injected services:gamesapi:* settings.
-var gamesApi = builder.AddProject<Projects.Chess_GamesApi>("gamesapi")
+var gamesApi = builder.AddDotnetProject("gamesapi", "../Chess.GamesApi/Chess.GamesApi.csproj")
     .WithHttpHealthCheck("/health");
 
 // The Blazor UI: the only resource exposed outside the compose network.
-builder.AddProject<Projects.Chess_Web>("web")
+builder.AddDotnetProject("web", "../Chess.Web/Chess.Web.csproj")
     .WithExternalHttpEndpoints()
     .WithReference(gamesApi)
     .WaitFor(gamesApi);
